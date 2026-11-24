@@ -1,0 +1,134 @@
+from pathlib import Path
+
+import numpy as np
+
+if __package__:
+    from . import configs
+else:
+    import sys
+
+    project_root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(project_root))
+    from utils import (
+        configs
+    )
+
+
+def save_figure(fig, name, output_dir):
+    """Save a figure as a PNG in ``output_dir``."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_dir / f'{name}.png', dpi=150, bbox_inches='tight')
+
+
+def get_timestep(time_config):
+    """
+    Get timestep.
+    :param t: time.
+    :param dt: resolution, 1 ms | 0.001 s
+    :param unit: unit of t.
+    :return: num steps: int, timestep: array.
+    """
+    t = time_config.t
+    dt = time_config.dt
+    unit = time_config.unit
+
+    steps = int(t / dt + 1)
+    time = np.linspace(0, t, steps)
+
+    if unit == 'ms':
+        print(f't = {t} ms, dt = {dt} ms.\n')
+    elif unit == 's':
+        print(f't = {t} s, dt = {dt} s.\n')
+    else:
+        raise NotImplementedError(f'Unit {unit} is not supported.')
+    return steps, time
+
+
+def get_step(time_config):
+    t = time_config.t
+    dt = time_config.dt
+    # unit = time_config.unit
+
+    steps = int(t / dt + 1)
+    return steps
+
+
+def get_input(input_config, time_config):
+    start = input_config.start
+    end = input_config.end
+    base = input_config.base
+    amp = input_config.amp
+    noise_sd = input_config.noise_sd
+    noise_type = input_config.noise_type
+
+    t = time_config.t
+    dt = time_config.dt
+
+    steps = int(t / dt + 1)
+    arr_input = np.ones(steps) * base
+    if end < 0:
+        arr_input[int(start / dt):] = amp
+    else:
+        arr_input[int(start / dt):int(end / dt)] = amp
+
+    if noise_type is not None:
+        if noise_sd <= 0: raise ValueError(f'Noise sd={noise_sd} is not valid for noise type {noise_type}.')
+        if noise_type == 'color':
+            noise = get_color_noise(input_config, time_config)
+
+        elif noise_type == 'white':
+            # Create white noise
+            noise = np.random.normal(loc=0, scale=noise_sd / np.sqrt(dt),
+                                     size=(steps,))  # If var: np.sqrt(noise_var/dt)
+        else:
+            raise NotImplementedError(f'Noise type {noise_type} is not supported.')
+
+        arr_input += noise
+    return arr_input
+
+def get_color_noise(input_config, time_config):
+    noise_sd = input_config.noise_sd
+    t = time_config.t
+    dt = time_config.dt
+
+    steps = int(t / dt + 1)
+    noise = np.random.normal(loc=0, scale=noise_sd / np.sqrt(dt),
+                             size=(steps,))
+    tau_lp = 0.5
+    noise_lp = np.zeros_like(noise)
+    for i in range(1, steps):
+        noise_lp[i] = noise_lp[i - 1] + dt / tau_lp * (
+                -noise_lp[i - 1] + noise[i]
+        )
+    noise = noise_lp
+    return noise
+
+def get_cw_bias(cw_data, over):
+    if over == 't':
+        ax = 1
+    elif over == 'n':
+         ax = 0
+    else: raise ValueError
+    cw_bias = np.mean(cw_data > 0, axis=ax)
+    return cw_bias
+
+def get_cw_data(m_data, m_cfg):
+    if isinstance(m_cfg, configs.FitzhughNagumo):
+        cw_data= m_data > 0  # A bool matrix
+    elif isinstance(m_cfg, configs.FixedLIF):
+        cw_data = m_data >= m_cfg.threshold
+    elif isinstance(m_cfg, configs.LeakyIntegrateFire):
+        cw_data = m_data >= m_cfg.vs_threshold
+    else:
+        raise NotImplementedError(f'Motor type {type(m_cfg)} is not supported.')
+    return cw_data
+
+
+def get_random_c(e_cfg, distance=None):
+    """Return random coordinate, based on env_cfg"""
+    r = e_cfg.r_um
+    c = np.random.uniform(-r, r, size=2)
+
+    return c[0], c[1]
+
