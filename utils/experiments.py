@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from utils import configs, motor, helper, environment, interface, bacterium
+from utils.analyses import _count_completed_tumbles
 
 
 # Input
@@ -82,7 +83,6 @@ def test_neuron_works(neuron_cfg, time_cfg=None, input_cfg=None):
     for state_index, ax in enumerate(axes[:, 0]):
         ax.plot(time, data[:, state_index])
         ax.set_ylabel(f"state[{state_index}]")
-
 
     axes[-1, 0].set_xlabel("time")
     fig.tight_layout()
@@ -240,3 +240,134 @@ def demo_neuron_behavior(neuron_cfg, time_cfg=None, input_cfg=None):
 
     return fig, data
 
+
+def run_motor(m_cfg, i_cfg, t_cfg):
+    """
+    :param m_cfg:
+    :param i_cfg:
+    :param t_cfg:
+    :return: v_data, cw_data, vs_data
+    """
+    # Assemble cfg to obj
+    steps = helper.get_step(t_cfg)
+    arr_input = helper.get_input(i_cfg, t_cfg)
+
+    m = motor.assemble_motor(m_cfg, t_cfg, arr_input[0])
+    # Run obj
+    # return run_m(arr_input, m, steps)
+    v_data = np.zeros(steps, )
+    cw_data = np.zeros(steps, )
+    vs_data = None
+    if isinstance(m, motor.LeakyIntegrateFireMotor):
+        vs_data = np.zeros(steps, )
+        for i in range(steps):
+            m.step(arr_input[i])
+            v_data[i] = m.get_v()[0]
+            cw_data[i] = m.get_cw()[0]
+            vs_data[i] = m.get_vs()[0]
+    elif isinstance(m, motor.FitzhughNagumoMotor):
+        for i in range(steps):
+            m.step(arr_input[i])
+            v_data[i] = m.get_v()[0]
+            cw_data[i] = m.get_cw()[0]
+
+    return v_data, cw_data, vs_data
+
+
+def run_inputs(m_cfg, t_cfg, noise_i_cfg):
+    """
+    Frequency input curve.
+    Gives a step input of magnitude 0 to 1, increment = 0.1.
+    Input injects to motor. dt obtained from time_config. Output is motor.state[0], measure its oscillation frequency.
+
+    We'll do something funny: have config but only use its noise_sd and noise_type.
+
+    :return: Two figures:
+    1. Output over time, at input=[0.1, 0.5, 1]. Three curves.
+    2. Output oscillation frequency over input. One curve.
+    """
+    t = t_cfg.t
+    steps, time = helper.get_timestep(t_cfg)
+
+    amp_start = 0
+    amp_stop = 1
+    amp_itv = 0.1
+    amp_steps = int((amp_stop - amp_start) / amp_itv + 1)
+    amps = np.linspace(amp_start, amp_stop, amp_steps)
+
+    m_data = np.zeros((amp_steps, steps))
+    cw_data = np.zeros((amp_steps, steps))
+    ms_data = np.zeros((amp_steps, steps))
+
+    for i in range(amp_steps):
+        noise_sd = noise_i_cfg.noise_sd
+        noise_type = noise_i_cfg.noise_type
+        input_config = configs.InputConfig(start=0.1, base=0, amp=amps[i], noise_sd=noise_sd,
+                                           noise_type=noise_type)  # TODO: fails for amp=[1,2]
+        m_data[i], cw_data[i], ms_data[i] = run_motor(m_cfg, input_config, t_cfg)
+
+    # 3. Plot Frequency = count / time
+    freq = np.zeros(amp_steps)
+    for i in range(amp_steps):
+        freq[i] = _count_completed_tumbles(cw_data[i])
+
+    freq = freq / t  # Only supports unit = s
+
+    cw_bias = helper.get_cw_bias(cw_data, over='t')
+
+    return amps, freq, cw_bias
+
+
+def run_bacteria(b_cfg, m_cfg, t_cfg, i_cfg):
+    """
+    :param b_cfg:
+    :param m_cfg:
+    :param t_cfg:
+    :param i_cfg: noise to S, not motor input I
+    :return: v_data, cw_data, vs_data
+    """
+    steps = helper.get_step(t_cfg)
+
+    k_data = np.zeros(steps, )
+    i_data = np.zeros(steps, )
+    m_data = np.zeros(steps, )
+    b = bacterium.Bacterium(b_cfg, m_cfg, t_cfg)
+
+    arr_input = helper.get_input(i_cfg, t_cfg)
+    b._initialize(arr_input[0])
+
+    for i in range(steps):
+        b.step(arr_input[i])
+
+        k_data[i] = b.get_k()
+        i_data[i] = b.get_i()
+        m_data[i] = b.get_m()
+
+    return arr_input, k_data, i_data, m_data
+
+
+def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+    """Run one bacterium and return the environment and recorded signals."""
+    steps, time = helper.get_timestep(t_cfg)
+    env = environment.build_env(e_cfg)
+
+    p_cfg = configs.PopulationConfig(n=1)
+
+    simulation = interface.EnvBacInterface(
+        env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
+    )
+    s_data = np.zeros((steps, 1))
+    k_data = np.zeros((steps, 1))
+    i_data = np.zeros((steps, 1))
+    m_data = np.zeros((steps, 1))
+    c_data = np.zeros((steps, 2, 1))
+    cw_data = np.zeros((steps, 1), dtype=bool)
+
+    for step in range(steps):
+        s_data[step], c_data[step] = simulation.step()
+        k_data[step] = simulation.agent.get_k()
+        i_data[step] = simulation.agent.get_i()
+        m_data[step] = simulation.agent.get_m()
+        cw_data[step] = simulation.agent.get_cw()
+
+    return time, env, s_data, m_data, c_data, cw_data, k_data, i_data

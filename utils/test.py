@@ -7,6 +7,8 @@ import configs
 import helper
 import motor
 import analyses
+from utils import experiments
+
 
 def test_v_cw_align():
     """
@@ -23,7 +25,7 @@ def test_v_cw_align():
     steps, time = helper.get_timestep(time_config)
 
     # Run bacteria shell
-    s_data, k_data, a_data, _ = analyses.run_bacteria(bac_config, None, time_config, input_config)
+    s_data, k_data, a_data, _ = experiments.run_bacteria(bac_config, None, time_config, input_config)
 
     # Run multiple motors on a_data
     # Add naive noise random to a.

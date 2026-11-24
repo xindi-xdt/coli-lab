@@ -86,8 +86,6 @@ class EnvBacInterface:
         self.agent_hd[agent_cw] += self.d_theta
 
         dir = self.agent_hd[~agent_cw]  #
-        # b = self.a_coord[0][~agent_cw]
-        # c = self.a_coord[1][agent_cw]
         self.agent_xy[0][~agent_cw] += np.cos(dir) * self.speed
         self.agent_xy[1][~agent_cw] += np.sin(dir) * self.speed
 

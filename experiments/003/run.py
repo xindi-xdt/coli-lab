@@ -13,7 +13,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs, helper
+    from utils import analyses, configs, helper, experiments
 
 path = Path(__file__).resolve().parent / 'artifacts/'
 
@@ -145,7 +145,7 @@ def f2():
     fig, ax = plt.subplots(1, 2, sharex=True, figsize=(10, 5))
 
     for idx, m_cfg in enumerate([fn_motor_config, lif_motor_config]):
-        amps[0], freq[idx], p_tumble[idx] = analyses.run_inputs(
+        amps[0], freq[idx], p_tumble[idx] = experiments.run_inputs(
             m_cfg, t_cfg, noise_i_config
         )
         if isinstance(m_cfg, configs.FitzhughNagumo):
@@ -186,10 +186,11 @@ def plot_one_chem(m_cfg, e_cfg, if_cfg):
     fig.show()
 
 
-def plot_pop_chem(m_cfg, e_cfg, if_cfg):
+def plot_pop_chem(m_cfg, e_cfg, v):
     """Plot 100 bacteria attractant."""
-    p_cfg = configs.PopulationConfig(n=100)
+    p_cfg = configs.PopulationConfig(n=10)
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
+    if_cfg = configs.InterfaceConfig(random=True, speed_um_per_s=v, angle_rad_per_s=20)
 
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
@@ -303,7 +304,7 @@ def demo_one_chemo_fn_linear(v=25):
     """
     m_cfg = fn_motor_config
     e_cfg = configs.Linear(r_um=100, s_max=1)
-    if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
+    if_cfg = configs.InterfaceConfig(random=True, speed_um_per_s=v, angle_rad_per_s=20)
     plot_one_chem(m_cfg, e_cfg, if_cfg)
 
 
@@ -317,33 +318,28 @@ def demo_one_chemo_fn_sigmoid(v=25):
 def demo_pop_chemo_fn_sigmoid(v=25):
     m_cfg = fn_motor_config
     e_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
-    if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
 
-    plot_pop_chem(m_cfg, e_cfg, if_cfg)
+    plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_linear(v=25):
     m_cfg = fn_motor_config
     e_cfg = configs.Linear(r_um=100, s_max=1)
-    if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
 
-    plot_pop_chem(m_cfg, e_cfg, if_cfg)
+    plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_gaussian(v=25):
     m_cfg = fn_motor_config
     e_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
-    if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
-
-    plot_pop_chem(m_cfg, e_cfg, if_cfg)
+    plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_saddle(v=25):
     m_cfg = fn_motor_config
     e_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
-    if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
 
-    plot_pop_chem(m_cfg, e_cfg, if_cfg)
+    plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def main():
@@ -357,10 +353,11 @@ def main():
     # demo_pop_analysis()
     # One
     # demo_one_chemo_fn_linear(v=5)
+    # TODO: change v to relative r
 
     # Pop
     # demo_pop_chemo_fn_linear()
-    demo_pop_chemo_fn_sigmoid()
+    demo_pop_chemo_fn_sigmoid(v=1)
     # demo_one_chemo_fn_linear()
     # demo_pop_chemo_fn_gaussian()
 
