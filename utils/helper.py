@@ -132,3 +132,18 @@ def get_random_c(e_cfg, distance=None):
 
     return c[0], c[1]
 
+
+
+def get_tumble_count(cw_trace):
+    """Count complete run -> tumble -> run cycles in a motor trace."""
+    tumble_started = False
+    event_count = 0
+
+    for previous_state, current_state in zip(cw_trace[:-1], cw_trace[1:]):
+        if not previous_state and current_state:
+            tumble_started = True
+        elif previous_state and not current_state and tumble_started:
+            event_count += 1
+            tumble_started = False
+
+    return event_count

@@ -98,6 +98,9 @@ class Sigmoid(EnvironmentConfig):
     k: float # Steepness \in (0, 1)
     k_attractant: float
 
+@dataclass(kw_only=True)
+class Hotpot(Sigmoid):
+    pass
 
 @dataclass(kw_only=True)
 class Linear(EnvironmentConfig):

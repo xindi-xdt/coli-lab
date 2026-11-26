@@ -1,8 +1,8 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from utils import configs, motor, helper, environment, interface, bacterium
-from utils.analyses import _count_completed_tumbles
+from utils import configs, motor, helper, environment, interface, bacterium, graphics
+from utils.helper import get_tumble_count
 
 
 # Input
@@ -202,39 +202,35 @@ def test_network_works():
     pass
 
 
-def demo_neuron_behavior(neuron_cfg, time_cfg=None, input_cfg=None):
-    if time_cfg is None:
-        time_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
-    if input_cfg is None:
-        input_cfg = configs.InputConfig(base=0, amp=1, start=0, end=-1, noise_sd=0, noise_type=None)
+def demo_neuron_behavior(n_cfg, t_cfg=None, i_cfg=None):
+    """
+    Neuron v over time, default input is 1 from t=0.
+    :param n_cfg:
+    :param t_cfg:
+    :param i_cfg:
+    :return:
+    """
+    if t_cfg is None:
+        t_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
+    if i_cfg is None:
+        i_cfg = configs.InputConfig(base=1, amp=0, start=0, end=0, noise_sd=0, noise_type=None)
 
-    neuron = motor.assemble_motor(neuron_cfg, time_cfg)
+    data, cw_data, vs_data = run_motor(n_cfg, i_cfg, t_cfg)
 
-    steps, time = helper.get_timestep(time_cfg)
+    time, _ = helper.get_timestep(t_cfg)
 
-    input_arr = helper.get_input(input_cfg, time_cfg)
+    n_row = 2
 
-    initial_state = np.asarray(neuron.state).reshape(-1)
-    data = np.zeros((steps, initial_state.size))
+    fig, ax = plt.subplots(n_row, 1, sharex=True)
+    ax[0].plot(time, data, label='v')
 
-    for i in range(steps):
-        neuron.step(input_arr[i], fetch=None)
+    if isinstance(n_cfg, configs.FitzhughNagumo):
+        ax[0].plot(time, vs_data, label=r'v$s$')
 
-        state = np.asarray(neuron.state).reshape(-1)
-        if state.size != data.shape[1]:
-            raise ValueError(
-                "Neuron state size changed during the simulation: "
-                f"expected {data.shape[1]}, got {state.size}."
-            )
-        data[i] = state
+    graphics.plot_cw(time, cw_data, ax=ax[1])
 
-    fig, axes = plt.subplots(data.shape[1], 1, squeeze=False)
+    ax[-1].set_xlabel("time")
 
-    for state_index, ax in enumerate(axes[:, 0]):
-        ax.plot(time, data[:, state_index])
-        ax.set_ylabel(f"state[{state_index}]")
-
-    axes[-1, 0].set_xlabel("time")
     fig.tight_layout()
     fig.show()
 
@@ -309,7 +305,7 @@ def run_inputs(m_cfg, t_cfg, noise_i_cfg):
     # 3. Plot Frequency = count / time
     freq = np.zeros(amp_steps)
     for i in range(amp_steps):
-        freq[i] = _count_completed_tumbles(cw_data[i])
+        freq[i] = get_tumble_count(cw_data[i])
 
     freq = freq / t  # Only supports unit = s
 
@@ -349,12 +345,12 @@ def run_bacteria(b_cfg, m_cfg, t_cfg, i_cfg):
 def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     """Run one bacterium and return the environment and recorded signals."""
     steps, time = helper.get_timestep(t_cfg)
-    env = environment.build_env(e_cfg)
+    e = environment.build_env(e_cfg)
 
     p_cfg = configs.PopulationConfig(n=1)
 
     simulation = interface.EnvBacInterface(
-        env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
+        env=e, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
     )
     s_data = np.zeros((steps, 1))
     k_data = np.zeros((steps, 1))
@@ -370,4 +366,42 @@ def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
         m_data[step] = simulation.agent.get_m()
         cw_data[step] = simulation.agent.get_cw()
 
-    return time, env, s_data, m_data, c_data, cw_data, k_data, i_data
+    return time, e, s_data, m_data, c_data, cw_data, k_data, i_data
+
+
+def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+    """
+
+    :param p_cfg:
+    :param b_cfg:
+    :param m_cfg:
+    :param e_cfg:
+    :param t_cfg:
+    :param if_cfg:
+    :return: time, env, data
+    """
+    np.random.seed(0)
+    steps, time = helper.get_timestep(t_cfg)
+    env = environment.build_env(e_cfg)
+    N = p_cfg.n
+
+    simulation = interface.EnvBacInterface(
+        env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
+    )
+    s_data = np.zeros((steps, N))
+    # k_data = np.zeros((steps, N))
+    # i_data = np.zeros((steps, N))
+    # m_data = np.zeros((steps, N))
+    c_data = np.zeros((steps, 2, N))
+    cw_data = np.zeros((steps, N), dtype=bool)
+
+    for i in range(steps):
+        s_data[i], c_data[i] = simulation.step()
+        # k_data[i] = simulation.agent.get_k()
+        # i_data[i] = simulation.agent.get_i()
+        # m_data[i] = simulation.agent.get_m()
+        cw_data[i] = simulation.agent.get_cw()
+
+    data = {'s': s_data, 'c': c_data, 'cw': cw_data}
+
+    return time, env, data

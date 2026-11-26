@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -9,12 +10,13 @@ import scipy.stats as stats
 import seaborn as sns
 
 from utils.experiments import run_chemotaxis, run_motor, run_bacteria
+from utils.helper import get_tumble_count
+from utils.graphics import plot_env
 
 if __package__:
     from . import bacterium, configs, environment, helper, interface, motor
 else:
     import sys
-    from pathlib import Path
 
     project_root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(project_root))
@@ -108,21 +110,6 @@ def plot_phase_diagram(m_cfg=None, t_cfg=None, input_current=1.0):
     return fig
 
 
-def _count_completed_tumbles(cw_trace):
-    """Count complete run -> tumble -> run cycles in a motor trace."""
-    tumble_started = False
-    event_count = 0
-
-    for previous_state, current_state in zip(cw_trace[:-1], cw_trace[1:]):
-        if not previous_state and current_state:
-            tumble_started = True
-        elif previous_state and not current_state and tumble_started:
-            event_count += 1
-            tumble_started = False
-
-    return event_count
-
-
 def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
     """
     :param p_cfg:
@@ -181,44 +168,6 @@ def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
     return fig
 
 
-def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
-    """
-
-    :param p_cfg:
-    :param b_cfg:
-    :param m_cfg:
-    :param e_cfg:
-    :param t_cfg:
-    :param if_cfg:
-    :return: time, env, data
-    """
-    np.random.seed(0)
-    steps, time = helper.get_timestep(t_cfg)
-    env = environment.build_env(e_cfg)
-    N = p_cfg.n
-
-    simulation = interface.EnvBacInterface(
-        env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
-    )
-    s_data = np.zeros((steps, N))
-    # k_data = np.zeros((steps, N))
-    # i_data = np.zeros((steps, N))
-    # m_data = np.zeros((steps, N))
-    c_data = np.zeros((steps, 2, N))
-    cw_data = np.zeros((steps, N), dtype=bool)
-
-    for i in range(steps):
-        s_data[i], c_data[i] = simulation.step()
-        # k_data[i] = simulation.agent.get_k()
-        # i_data[i] = simulation.agent.get_i()
-        # m_data[i] = simulation.agent.get_m()
-        cw_data[i] = simulation.agent.get_cw()
-
-    data = {'s': s_data, 'c': c_data, 'cw': cw_data}
-
-    return time, env, data
-
-
 def plot_pop_chemotaxis(time, env, data):
     # TODO: 1. When number of bacteria > 5, do not
     fig, ax = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
@@ -229,21 +178,14 @@ def plot_pop_chemotaxis(time, env, data):
     fig.tight_layout()
 
     fig_env, ax_env = plt.subplots(figsize=(6, 5))
-    _plot_env(env, data['c'], ax_env, time=time)
+    plot_env(env, ax_env, data['c'], time=time)
     fig_env.tight_layout()
 
     return fig, fig_env
 
 
-def _one_second_sample_indices(time):
+def _one_second_sample_indices(time: np.ndarray) -> np.ndarray:
     """Return indices nearest to one-second intervals in a time array."""
-    time = np.asarray(time)
-    if time.ndim != 1:
-        raise ValueError('time must be a one-dimensional array.')
-    if time.size < 2:
-        return np.arange(time.size)
-    if np.any(np.diff(time) <= 0):
-        raise ValueError('time must be strictly increasing.')
 
     sample_times = np.arange(time[0], time[-1] + 1e-12, 1.0)
     indices = np.searchsorted(time, sample_times)
@@ -301,94 +243,6 @@ def _plot_cw(time, cw_data, ax):
     )
     ax.grid(alpha=0.3)
 
-
-def _plot_env(env, c_data, ax_env, time=None):
-    """
-    :param env:
-    :param c_data:
-    :param ax_env:
-    :param time:
-    :return:
-    """
-    env_r = env.r
-    axis_values = np.linspace(-env_r, env_r, int(env_r * 2 + 1))
-    x_grid, y_grid = np.meshgrid(axis_values, axis_values)
-    xy_grid = np.stack((x_grid, y_grid), axis=0)
-    in_dish = np.hypot(x_grid, y_grid) <= env_r
-    env_conc = np.full(x_grid.shape, np.nan)
-    env_conc_square = env.get_s(xy_grid)
-    env_conc[in_dish] = env_conc_square[in_dish]
-
-
-    # env_r = e_cfg.r
-    # axis_values = np.linspace(-env_r, env_r, 201)
-    # x_grid, y_grid = np.meshgrid(axis_values, axis_values)
-    # radial_distance = np.hypot(x_grid, y_grid)
-    # inside_dish = radial_distance <= env_r
-    # env_conc = np.full(radial_distance.shape, np.nan)
-    # if isinstance(e_cfg, (environment.Quadratic, environment.Saddle)):
-    #     env_conc[inside_dish] = e_cfg.get_s(
-    #         x_grid[inside_dish],
-    #         y_grid[inside_dish],
-    #     )
-    # else:
-    #     env_conc[inside_dish] = np.fromiter(
-    #         (e_cfg.get_s(rho) for rho in radial_distance[inside_dish]),
-    #         dtype=float,
-    #         count=np.count_nonzero(inside_dish),
-    #     )
-
-    field = ax_env.pcolormesh(
-        x_grid,
-        y_grid,
-        env_conc,
-        shading='auto',
-        cmap='viridis',
-    )
-    ax_env.add_patch(
-        plt.Circle((0, 0), env_r, fill=False, color='black', linewidth=1.5)
-    )
-
-    c_data = np.asarray(c_data)
-    if c_data.ndim == 2:
-        c_data = c_data[:, :, np.newaxis]
-    sample_indices = (
-        _one_second_sample_indices(time)
-        if time is not None
-        else np.arange(c_data.shape[0])
-    )
-    sampled_coordinates = c_data[sample_indices]
-
-    N = c_data.shape[2]
-    if N <= 10:
-        for bacterium_index in range(N):
-            trajectory = sampled_coordinates[:, :, bacterium_index]
-            ax_env.plot(
-                trajectory[:, 0],
-                trajectory[:, 1],
-                color='white',
-                linewidth=0.8,
-                alpha=0.8,
-            )
-
-    ax_env.scatter(
-        c_data[0, 0], c_data[0, 1],
-        color='tab:green', s=30, zorder=3, label='start',
-    )
-    ax_env.scatter(
-        c_data[-1, 0], c_data[-1, 1],
-        color='tab:red', s=30, zorder=3, label='end',
-    )
-    ax_env.set(
-        xlabel='x (μm)',
-        ylabel='y (μm)',
-        title='Trajectories through env_conc field',
-        xlim=(-env_r, env_r),
-        ylim=(-env_r, env_r),
-        aspect='equal',
-    )
-    ax_env.legend(loc='best')
-    ax_env.figure.colorbar(field, ax=ax_env, label='S')
 
 def _plot_trace(env, trace_data, ax_env, time=None):
     pass
@@ -465,7 +319,7 @@ def frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
     # 3. Plot Frequency = count / time
     freq = np.zeros(amp_steps)
     for i in range(amp_steps):
-        freq[i] = _count_completed_tumbles(cw_data[i])
+        freq[i] = get_tumble_count(cw_data[i])
     t_sec = None
     if unit == 's':
         t_sec = t
@@ -625,47 +479,8 @@ def chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
         b_cfg, m_cfg, e_cfg, t_cfg, if_cfg
     )
 
-    fig_2d, ax_2d = plt.subplots(1, 1, sharex=True, figsize=(7, 6))
-    env_r = e.r
-    axis_values = np.linspace(-env_r, env_r, int(env_r * 2 + 1))
-    x_grid, y_grid = np.meshgrid(axis_values, axis_values)
-    xy_grid = np.stack((x_grid, y_grid), axis=0)
-    in_dish = np.hypot(x_grid, y_grid) <= env_r
-    env_conc = np.full(x_grid.shape, np.nan)
-    env_conc_square = e.get_s(xy_grid)
-    env_conc[in_dish] = env_conc_square[in_dish]
-
-    _plot_env(e, env_conc, ax_2d, )
-
-    field = ax_2d.pcolormesh(
-        x_grid, y_grid, env_conc, shading='auto', cmap='viridis'
-    )
-    # Plots a circle
-    dish_boundary = plt.Circle(
-        (0, 0), env_r, fill=False, color='black', linewidth=1.5
-    )
-    ax_2d.add_patch(dish_boundary)
-    ax_2d.plot(
-        c_data[:, 0], c_data[:, 1], color='white', linewidth=1.2,
-        label='trajectory',
-    )
-    ax_2d.scatter(
-        *c_data[0], color='tab:green', s=40, zorder=3, label='start'
-    )
-    ax_2d.scatter(
-        *c_data[-1], color='tab:red', s=40, zorder=3, label='end'
-    )
-    ax_2d.set(
-        xlabel='x (μm)',
-        ylabel='y (μm)',
-        title='Trajectory through env_conc field',
-        xlim=(-env_r, env_r),
-        ylim=(-env_r, env_r),
-        aspect='equal',
-    )
-    ax_2d.legend(loc='best')
-    fig_2d.colorbar(field, ax=ax_2d, label='S')
-
+    fig_2d, ax_2d = plt.subplots(figsize=(7, 6))
+    plot_env(e, ax_2d, c_data) # TODO: , time=time
     fig_2d.suptitle('Chemotaxis response')
 
     fig_skim, ax_skim = plt.subplots(4, 1, sharex=True, figsize=(12, 9))
@@ -1132,73 +947,3 @@ def metric_s(time, s_data: np.ndarray) -> tuple[float, float, float]:
     return sd, plateau, grad
 
 
-def _plot_speeds(data_path, labels=None):
-    """Plot saved attractant metrics over bacterial speeds.
-
-    ``labels`` optionally selects and orders a subset of the environments in
-    the saved JSON file.
-    """
-    data_path = Path(data_path)
-    data = json.loads(data_path.read_text(encoding='utf-8'))
-
-    speeds = np.asarray(data['speeds_um_per_s'], dtype=float)
-    saved_labels = data['labels']
-    if labels is None:
-        labels = saved_labels
-    elif isinstance(labels, str):
-        labels = [labels]
-    else:
-        labels = list(labels)
-
-    if speeds.ndim != 1 or speeds.size == 0:
-        raise ValueError('speeds_um_per_s must be a non-empty 1D array.')
-    if not np.all(np.isfinite(speeds)):
-        raise ValueError('speeds_um_per_s must contain only finite values.')
-    if len(saved_labels) != len(set(saved_labels)):
-        raise ValueError('Saved environment labels must be unique.')
-
-    missing_labels = [label for label in labels if label not in saved_labels]
-    if missing_labels:
-        missing = ', '.join(missing_labels)
-        raise ValueError(f'Labels not found in {data_path}: {missing}')
-
-    expected_shape = (len(saved_labels), speeds.size)
-    metrics = {}
-    for name in ('sd', 'plateau', 'rate'):
-        values = np.asarray(data[name], dtype=float)
-        if values.shape != expected_shape:
-            raise ValueError(
-                f'{name} must have shape {expected_shape}, got {values.shape}.'
-            )
-        if not np.all(np.isfinite(values)):
-            raise ValueError(f'{name} must contain only finite values.')
-        metrics[name] = values
-
-    selected_indices = [saved_labels.index(label) for label in labels]
-    fig, ax = plt.subplots(1, 3, sharex=True, figsize=(12, 4))
-    for index, label in zip(selected_indices, labels):
-        ax[0].plot(speeds, metrics['sd'][index], marker='o', label=label)
-        ax[1].plot(
-            speeds, metrics['plateau'][index], marker='o', label=label
-        )
-        ax[2].plot(speeds, metrics['rate'][index], marker='o', label=label)
-
-    ax[0].set(ylabel='SD', title='SD from last 5 s', ylim=(0, 0.6))
-    ax[1].set(ylabel='Mean', title='Mean from last 5 s')
-    ax[2].set(
-        ylabel='Gradient',
-        title='Linear regression gradient first 5 s',
-    )
-    duration_s = data.get('duration_s')
-    title = 'Attractant metrics'
-    if duration_s is not None:
-        title += f', t={duration_s:g} s'
-    fig.suptitle(title)
-
-    for axis in ax.flat:
-        axis.legend(loc='upper right', frameon=False, fontsize=10)
-        axis.grid(alpha=0.3)
-        axis.set(xlabel=r'Bacteria speed ($\mu m/s$)')
-
-    fig.tight_layout()
-    return fig

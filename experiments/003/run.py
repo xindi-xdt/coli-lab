@@ -13,7 +13,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs, helper, experiments
+    from utils import analyses, configs, helper, experiments, graphics
 
 path = Path(__file__).resolve().parent / 'artifacts/'
 
@@ -194,7 +194,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
 
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    time, env, data = analyses.run_pop_chemotaxis(
+    time, env, data = experiments.run_pop_chemotaxis(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -211,7 +211,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
 
 
 def demo_pop_analysis():
-    """Plot 100 bacteria attractant."""
+    """f5: Plot 100 bacteria attractant."""
     speed = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50]
     # speed = [1, 25, 50]
     e1_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
@@ -242,7 +242,7 @@ def demo_pop_analysis():
         for j, spd in enumerate(speed):
             counter += 1
             if_cfg = configs.InterfaceConfig(random=True, speed_um_per_s=spd, angle_rad_per_s=20)
-            time, _, data = analyses.run_pop_chemotaxis(
+            time, _, data = experiments.run_pop_chemotaxis(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -270,7 +270,7 @@ def demo_pop_analysis():
         encoding='utf-8',
     )
 
-    fig = analyses._plot_speeds(results_path)
+    fig = graphics.plot_speeds(results_path)
     helper.save_figure(fig, 'f5', path)
     fig.show()
 
@@ -284,12 +284,12 @@ def f6():
     figs = []
     for label, color in zip(labels, colors):
         with plt.rc_context({'axes.prop_cycle': plt.cycler(color=[color])}):
-            fig = analyses._plot_speeds(results_path, labels=[label])
+            fig = graphics.plot_speeds(results_path, labels=[label])
         fig.show()
         figs.append(fig)
 
     with plt.rc_context({'axes.prop_cycle': plt.cycler(color=colors)}):
-        combined_fig = analyses._plot_speeds(results_path, labels=labels)
+        combined_fig = graphics.plot_speeds(results_path, labels=labels)
     combined_fig.show()
     figs.append(combined_fig)
 

@@ -1,12 +1,27 @@
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from utils import configs
+if __package__:
+    from . import configs, graphics
+else:
+    import sys
+
+    project_root = Path(__file__).resolve().parents[3]
+    sys.path.insert(0, str(project_root))
+    from utils import (
+        configs,
+        graphics,
+    )
 
 
 def build_env(config: configs.EnvironmentConfig):
     if isinstance(config, configs.Sigmoid):
-        env = Sigmoid(config)
+        if isinstance(config, configs.Hotpot):
+            env = Hotpot(config)
+        else:
+            env = Sigmoid(config)
     elif isinstance(config, configs.Linear):
         env = Linear(config)
     elif isinstance(config, configs.Gaussian):
@@ -19,6 +34,7 @@ def build_env(config: configs.EnvironmentConfig):
         raise ValueError(f"Unsupported environment config: {type(config).__name__}")
     return env
 
+
 def get_rho(xy: np.ndarray):
     x = xy[0]
     y = xy[1]
@@ -27,14 +43,15 @@ def get_rho(xy: np.ndarray):
 
 
 class Environment:
-    S_BASE = 1e-7
+    S_BASE = 1e-10  # In quadratic, s(0.001)=1e-10
 
-    def __init__(self, config):
+    def __init__(self, config: configs.EnvironmentConfig):
         """
         A petri dish environment. Contains s, an attractant for bacteria.
         r: radius (um)
         :param config:
         """
+        self.name = ''
         self.r = config.r_um
         self.s_max = config.s_max
         if self.s_max < self.S_BASE:
@@ -66,10 +83,11 @@ class Circle(Environment):
         frac_r = rho / self.r
         tolerance = 10 * np.finfo(float).eps
         if np.any(frac_r > 1 + tolerance) or np.any(frac_r < -tolerance):
-            raise ValueError(f'frac_r={frac_r} not in [0, 1], check Interface bound()')
+            raise ValueError(f'frac_r has elements not in [0, 1], check Interface bound()')
         return None
 
     def _plot_env(self, get_s, title, *, show=True):
+
         coordinates = np.linspace(-self.r, self.r, 301)
         x, y = np.meshgrid(coordinates, coordinates)
         rho = np.hypot(x, y)
@@ -119,6 +137,7 @@ class Square(Environment):
 class Linear(Circle):
     def __init__(self, config):
         super().__init__(config)
+        self.name = 'Linear'
 
     def get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
@@ -134,17 +153,19 @@ class Linear(Circle):
 
 
 class Sigmoid(Circle):
-    def __init__(self, config):
+    def __init__(self, config: configs.Sigmoid):
         super().__init__(config)
+        self.name = 'Sigmoid'
         self.k = config.k
         self.r_attr = config.k_attractant
 
     def get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
-        f0 = self.sigmoid(0)
-        f_end = self.sigmoid(np.sqrt(2) * self.r)
-
-        return (self.sigmoid(rho) - f_end) / (f0 - f_end)
+        # f0 = self.sigmoid(0)
+        # f_end = self.sigmoid(np.sqrt(2) * self.r)
+        #
+        # return (self.sigmoid(rho) - f_end) / (f0 - f_end)
+        return self.sigmoid(rho)
 
     def sigmoid(self, rho):
         return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))
@@ -152,88 +173,69 @@ class Sigmoid(Circle):
     def change_s(self, c, action):
         pass
 
-    def plot_env(self, *, show=True):
-        return self._plot_env(
-            lambda x, y: self.get_s(np.hypot(x, y)),
-            (
-                'Sigmoid environment '
-                f'(k={self.k:g}, attractant radius={self.r_attr:g}r)'
-            ),
-            show=show,
-        )
-
 
 class Gaussian(Circle):
     """A radial Gaussian whose standard deviation is ``k * radius``."""
 
-    def __init__(self, config):
+    def __init__(self, config: configs.Gaussian):
         super().__init__(config)
+        self.name = 'Gaussian'
         self.k = config.k
         if self.k <= 0:
             raise ValueError(f'Gaussian k must be positive, got {self.k}')
 
     def get_s(self, xy):
         rho = get_rho(xy)
-        # self._validate_rho(rho)
         sigma = self.k * self.r
         return self.s_max * np.exp(-0.5 * (rho / sigma) ** 2)
-
-    def plot_env(self, *, show=True):
-        return self._plot_env(
-            lambda x, y: self.get_s(np.hypot(x, y)),
-            f'Gaussian environment (k={self.k:g})',
-            show=show,
-        )
 
 
 class Quadratic(Circle):
     """A vertical quadratic with zero concentration around the center."""
 
+    def __init__(self, config: configs.Quadratic):
+        super().__init__(config)
+        self.name = 'Quadratic'
+
     def get_s(self, xy: np.ndarray):
-        # x, y = np.broadcast_arrays(
-        #     np.asarray(x, dtype=float),
-        #     np.asarray(y, dtype=float),
-        # )
-        # x = xy[0]
-        y = xy[1]
-        # self._validate_rho(np.hypot(x, y))
+        x = xy[1]
 
-        normalized_s = -0.5 + 1.5 * (y / self.r) ** 2
-        return self.s_max * np.clip(normalized_s, self.S_BASE, 1.0)
-
-    def plot_env(self, *, show=True):
-        return self._plot_env(
-            self.get_s,
-            'Quadratic environment',
-            show=show,
-        )
+        s_norm = (x / self.r) ** 2
+        return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
 
 
 class Saddle(Circle):
     """A bounded hyperbolic paraboloid centered at concentration 0.5."""
 
-    def __init__(self, config):
+    def __init__(self, config: configs.Saddle):
         super().__init__(config)
-        self.k = config.k
-        if not 0 < self.k <= 1:
-            raise ValueError(f'Saddle k must be in (0, 1], got {self.k}')
+        self.name = 'Saddle'
+        # self.k = config.k
+        # if not 0 < self.k <= 1:
+        #     raise ValueError(f'Saddle k must be in (0, 1], got {self.k}')
 
     def get_s(self, xy: np.ndarray):
         x = xy[0]
         y = xy[1]
-        # self._validate_rho(np.hypot(x, y))
+        r = self.r
 
-        scale = self.k * self.r
-        normalized_s = 0.5 + (y ** 2 - x ** 2) / (2 * scale ** 2)
-        return self.s_max * np.clip(normalized_s, self.S_BASE, 1.0)
+        s_norm = 0.5 + 0.5 * (y / r) ** 2 - 0.5 * (x / r) ** 2
+
+        # scale = self.k * self.r
+        # normalized_s = 0.5 + (y ** 2 - x ** 2) / (2 * scale ** 2)
+        return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
 
 
-    def plot_env(self, *, show=True):
-        return self._plot_env(
-            self.get_s,
-            f'Saddle environment (k={self.k:g})',
-            show=show,
-        )
+class Hotpot(Sigmoid):
+    def __init__(self, config):
+        super().__init__(config)
+        self.name = 'Hotpot'
+
+    def get_s(self, xy: np.ndarray):
+        rho = get_rho(xy)
+        r_norm = rho / self.r
+        s = self.sigmoid(rho) + (-r_norm ** 4 + r_norm ** 2)
+        return s
 
 
 # class Sharp(Circle):
@@ -250,13 +252,15 @@ def main():
     gs_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
     quad_cfg = configs.Quadratic(r_um=100, s_max=1)
     sad_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
+    hot_cfg = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)
 
-    Sigmoid(sig_cfg).plot_env(show=False)
-    Linear(lin_cfg).plot_env(show=False)
-    Gaussian(gs_cfg).plot_env(show=False)
-    Quadratic(quad_cfg).plot_env(show=False)
-    Saddle(sad_cfg).plot_env(show=False)
-    plt.show()
+    cfgs = [lin_cfg, sig_cfg, gs_cfg, quad_cfg, sad_cfg]
+    cfgs = [hot_cfg]
+    for cfg in cfgs:
+        env = build_env(cfg)
+        fig, ax = plt.subplots(1, 1)
+        graphics.plot_env(env, ax)
+        plt.show()
 
 
 if __name__ == "__main__":

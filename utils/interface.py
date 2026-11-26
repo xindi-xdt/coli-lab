@@ -47,6 +47,7 @@ class EnvBacInterface:
         self.unit = t_cfg.unit
         self.dt = t_cfg.dt
 
+
         rad = self.config.angle_rad_per_s
         speed = self.config.speed_um_per_s
         if self.unit == 's':
@@ -64,6 +65,13 @@ class EnvBacInterface:
         b._initialize(s0)
         self.agent = b
 
+
+
+        self.tumble_memory = np.zeros((self.N,), dtype=bool)
+        self.rng = np.random.default_rng()
+        self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
+
+
     def get_s(self):
         return self.env.get_s(self.agent_xy)
 
@@ -75,7 +83,6 @@ class EnvBacInterface:
 
         :return:
         """
-        # r, _ = cart_to_pol(self.a_coord)
         s = self.get_s()
 
         # Agent updates its own state
@@ -85,24 +92,24 @@ class EnvBacInterface:
 
         self.agent_hd[agent_cw] += self.d_theta
 
-        dir = self.agent_hd[~agent_cw]  #
-        self.agent_xy[0][~agent_cw] += np.cos(dir) * self.speed
-        self.agent_xy[1][~agent_cw] += np.sin(dir) * self.speed
-
-        # if agent_cw:
-        #     # Tumble
-        #     self.a_angle += self.angle_increment  # dt incorporated in increment
-
-        # else:
-        #     # Run
-        #     x, y = self.a_coord
-        #     dir = self.a_angle
-        #     x += np.cos(dir) * self.speed  # dt incorporated in speed
-        #     y += np.sin(dir) * self.speed
-        #     self.a_coord = (x, y)
+        head_dir = self.agent_hd[~agent_cw]
+        self.agent_xy[0][~agent_cw] += np.cos(head_dir) * self.speed
+        self.agent_xy[1][~agent_cw] += np.sin(head_dir) * self.speed
 
         # Environment enforces spatial constraints
         self.bound()
+
+        if self.config.head_dir_random:
+            # Tumble memory
+            # Find the ones that ended a tumble: now ccw, prev cw
+            cw_end = not agent_cw and self.tumble_memory
+
+            # For the ones that ended a tumble, update turn_cw (default: ccw)
+            # n_cw_end = cw_end.sum() # TODO: clean
+            self.turn_cw[cw_end] = self.rng.integers(0, 2, size=self.N, dtype=bool)[cw_end]
+
+            # Update memory
+            self.tumble_memory = agent_cw.copy()
 
         return s, self.agent_xy.copy()
 
