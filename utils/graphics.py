@@ -17,6 +17,24 @@ else:
         helper,
     )
 
+def _one_second_sample_indices(time: np.ndarray) -> np.ndarray:
+    """Return indices nearest to one-second intervals in a time array."""
+
+    sample_times = np.arange(time[0], time[-1] + 1e-12, 1.0)
+    indices = np.searchsorted(time, sample_times)
+    indices = np.clip(indices, 0, time.size - 1)
+
+    # searchsorted chooses the point after a requested time. Use the previous
+    # point instead when it is closer, which also supports non-uniform arrays.
+    previous = np.maximum(indices - 1, 0)
+    use_previous = (
+            np.abs(time[previous] - sample_times)
+            < np.abs(time[indices] - sample_times)
+    )
+    indices[use_previous] = previous[use_previous]
+
+    return np.unique(indices)
+
 def hill(s, k, n):
     return 1 / (1 + (s / k) ** n)
 
@@ -85,7 +103,7 @@ if __name__ == "__main__":
     main()
 
 
-def plot_speeds(data_path, labels=None):
+def plot_speeds(data_path, labels=None, color=0):
     """Plot saved attractant metrics over bacterial speeds.
 
     ``labels`` optionally selects and orders a subset of the environments in
@@ -128,16 +146,23 @@ def plot_speeds(data_path, labels=None):
         metrics[name] = values
 
     selected_indices = [saved_labels.index(label) for label in labels]
+    colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
+    if color == 0:
+        batch_num = 0
+    elif color == 1:
+        batch_num = metrics['sd'].shape[0]
+        print(f'data shape ={metrics['sd'].shape[0]}')
+    else:
+        raise NotImplementedError
     fig, ax = plt.subplots(1, 3, sharex=True, figsize=(12, 4))
-    for index, label in zip(selected_indices, labels):
-        ax[0].plot(speeds, metrics['sd'][index], marker='o', label=label)
+    for i, label in zip(selected_indices, labels):
+        ax[0].plot(speeds, metrics['sd'][i], marker='o', label=label, color=colors[i+batch_num])
         ax[1].plot(
-            speeds, metrics['plateau'][index], marker='o', label=label
-        )
-        ax[2].plot(speeds, metrics['rate'][index], marker='o', label=label)
+            speeds, metrics['plateau'][i], marker='o', label=label, color=colors[i+batch_num])
+        ax[2].plot(speeds, metrics['rate'][i], marker='o', label=label, color=colors[i+batch_num])
 
     ax[0].set(ylabel='SD', title='SD from last 5 s', ylim=(0, 0.6))
-    ax[1].set(ylabel='Mean', title='Mean from last 5 s')
+    ax[1].set(ylabel='Mean', title='Mean from last 5 s', ylim=(0, 1))
     ax[2].set(
         ylabel='Gradient',
         title='Linear regression gradient first 5 s',
@@ -157,7 +182,7 @@ def plot_speeds(data_path, labels=None):
     return fig
 
 
-def plot_env(env, ax_env, c_data=None):
+def plot_env(env, ax_env, c_data=None, time=None):
     """
     :param env:
     :param ax_env:
@@ -187,12 +212,13 @@ def plot_env(env, ax_env, c_data=None):
     if c_data is not None:
         if c_data.ndim == 2:
             c_data = c_data[:, :, np.newaxis]
-        # sample_indices = (
-        #     _one_second_sample_indices(time)
-        #     if time is not None
-        #     else np.arange(c_data.shape[0])
-        # )
-        #     c_data = c_data[sample_indices]
+
+        sample_indices = (
+            _one_second_sample_indices(time)
+            if time is not None
+            else np.arange(c_data.shape[0])
+        )
+        c_data = c_data[sample_indices]
 
         N = c_data.shape[2]
         if N <= 10:
@@ -204,7 +230,6 @@ def plot_env(env, ax_env, c_data=None):
                     color='white',
                     linewidth=0.8,
                     alpha=0.8,
-                    label='trajectory'
                 )
         ax_env.scatter(
             c_data[0, 0], c_data[0, 1],

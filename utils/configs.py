@@ -61,12 +61,22 @@ class TimeConfig:
     dt: float = 0.001
     unit: str = "s"
 
+@dataclass(kw_only=True)
+class OptimizerConfig:
+    pass
+
 
 @dataclass(kw_only=True)
-class BacteriaConfig:
+class BacteriaConfig(OptimizerConfig):
     c: float
     n: int
     i_st: float
+
+
+@dataclass(kw_only=True)
+class GradientDescent(OptimizerConfig):
+    lr: float
+    d_step: float
 
 @dataclass(kw_only=True)
 class PopulationConfig:
@@ -99,8 +109,9 @@ class Sigmoid(EnvironmentConfig):
     k_attractant: float
 
 @dataclass(kw_only=True)
-class Hotpot(Sigmoid):
-    pass
+class Hotpot(EnvironmentConfig):
+    k: float # Steepness \in (0, 1)
+    k_attractant: float
 
 @dataclass(kw_only=True)
 class Linear(EnvironmentConfig):
@@ -124,10 +135,20 @@ class Saddle(EnvironmentConfig):
 
 @dataclass(kw_only=True)
 class InterfaceConfig:
-    random: bool
+    random_c0: bool
     speed_um_per_s: float
     angle_rad_per_s: float
+    random_hd_sign: bool
     cross_talk: bool = False
+
+
+@dataclass(kw_only=True)
+class GdInterfaceConfig:
+    random_c0: bool
+    # speed_um_per_s: float
+    # angle_rad_per_s: float
+    # random_hd_sign: bool
+    # cross_talk: bool = False
 
 
 # Try not to use these

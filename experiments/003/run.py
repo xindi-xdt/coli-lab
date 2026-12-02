@@ -17,10 +17,11 @@ else:
 
 path = Path(__file__).resolve().parent / 'artifacts/'
 
-fn_motor_config = configs.FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=3, k=12,
+
+FN_MOTOR_CONFIG = configs.FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=3, k=12,
                                          w0=-0.2, perturb=False)
 
-fn_motor_config2 = configs.FitzhughNagumo(
+FN_MOTOR_CONFIG2 = configs.FitzhughNagumo(
     tau_v=0.0025,
     tau_w=0.245,
     m=4.2,
@@ -29,13 +30,13 @@ fn_motor_config2 = configs.FitzhughNagumo(
     perturb=False,
 )
 
-lif_motor_config = configs.LeakyIntegrateFire(
+LIF_MOTOR_CONFIG = configs.LeakyIntegrateFire(
     k1=7,
     k2=25,
 )
 
 TIME_CONFIG = configs.TimeConfig(t=200, dt=0.001, unit='s')
-global_pop_config = configs.PopulationConfig(n=10)
+POP_CONFIG = configs.PopulationConfig(n=10)
 
 
 def demo_single_input_response(bacteria_config, suffix):
@@ -55,7 +56,7 @@ def demo_single_input_response(bacteria_config, suffix):
 
     for input_name, input_config in input_configs.items():
         fig1 = analyses.input_response(
-            bacteria_config, fn_motor_config,
+            bacteria_config, FN_MOTOR_CONFIG,
             time_config, input_config,
         )
         fig1.show()
@@ -89,11 +90,11 @@ def demo_tune_bacteria():
 
 
 def tune_fn():
-    figs = tune_motor(fn_motor_config)
+    tune_motor(FN_MOTOR_CONFIG)
 
 
 def tune_lif():
-    figs = tune_motor(lif_motor_config)
+    tune_motor(LIF_MOTOR_CONFIG)
 
 
 def tune_motor(m_cfg):
@@ -121,7 +122,7 @@ def tune_motor(m_cfg):
 
 
 def f1():
-    fig = analyses.plot_phase_diagram(fn_motor_config, TIME_CONFIG, 0.4)
+    fig = analyses.plot_phase_diagram(FN_MOTOR_CONFIG, TIME_CONFIG, 0.4)
     fig.show()
 
 
@@ -144,7 +145,7 @@ def f2():
 
     fig, ax = plt.subplots(1, 2, sharex=True, figsize=(10, 5))
 
-    for idx, m_cfg in enumerate([fn_motor_config, lif_motor_config]):
+    for idx, m_cfg in enumerate([FN_MOTOR_CONFIG, LIF_MOTOR_CONFIG]):
         amps[0], freq[idx], p_tumble[idx] = experiments.run_inputs(
             m_cfg, t_cfg, noise_i_config
         )
@@ -171,8 +172,8 @@ def f2():
     configs.save_configs(
         path / f'{f_name}.json',
         noise_i_config=noise_i_config,
-        fn_motor_config=fn_motor_config,
-        lif_motor_config=lif_motor_config,
+        fn_motor_config=FN_MOTOR_CONFIG,
+        lif_motor_config=LIF_MOTOR_CONFIG,
     )
     fig.show()
 
@@ -231,7 +232,7 @@ def demo_pop_analysis():
 
     p_cfg = configs.PopulationConfig(n=100)
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
     sd = np.zeros((len(e_configs), len(speed)), dtype=float)
@@ -302,41 +303,41 @@ def demo_one_chemo_fn_linear(v=25):
     :param v: bacteria speed
     :return: None
     """
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Linear(r_um=100, s_max=1)
     if_cfg = configs.InterfaceConfig(random=True, speed_um_per_s=v, angle_rad_per_s=20)
     plot_one_chem(m_cfg, e_cfg, if_cfg)
 
 
 def demo_one_chemo_fn_sigmoid(v=25):
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     if_cfg = configs.InterfaceConfig(random=False, speed_um_per_s=v, angle_rad_per_s=20)
     plot_one_chem(m_cfg, e_cfg, if_cfg)
 
 
 def demo_pop_chemo_fn_sigmoid(v=25):
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
 
     plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_linear(v=25):
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Linear(r_um=100, s_max=1)
 
     plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_gaussian(v=25):
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
     plot_pop_chem(m_cfg, e_cfg, v)
 
 
 def demo_pop_chemo_fn_saddle(v=25):
-    m_cfg = fn_motor_config
+    m_cfg = FN_MOTOR_CONFIG
     e_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
 
     plot_pop_chem(m_cfg, e_cfg, v)
@@ -347,7 +348,7 @@ def main():
     # tune_fn()
     # tune_lif()
     # f1()
-    # f2()
+    f2()
     # f3()
     # f4()
     # demo_pop_analysis()
@@ -357,7 +358,7 @@ def main():
 
     # Pop
     # demo_pop_chemo_fn_linear()
-    demo_pop_chemo_fn_sigmoid(v=1)
+    # demo_pop_chemo_fn_sigmoid(v=1)
     # demo_one_chemo_fn_linear()
     # demo_pop_chemo_fn_gaussian()
 

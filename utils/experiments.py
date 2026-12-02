@@ -1,7 +1,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from utils import configs, motor, helper, environment, interface, bacterium, graphics
+from utils import configs, motor, helper, environment, interface, optimizer, graphics
 from utils.helper import get_tumble_count
 
 
@@ -123,7 +123,7 @@ def test_pop_chemotaxis_works(neuron_cfg, if_cfg=None, t_cfg=None, e_cfg=None):
     b_cfg = configs.BacteriaConfig(S_0=s0, a_st=0.5)
 
     for i in range(n):
-        b = bacterium.Bacterium(b_cfg, m_cfg, t_cfg)
+        b = optimizer.Bacterium(b_cfg, m_cfg, t_cfg)
         bs.append(b)
 
     s_data = np.zeros((steps, n))
@@ -247,6 +247,7 @@ def run_motor(m_cfg, i_cfg, t_cfg):
     # Assemble cfg to obj
     steps = helper.get_step(t_cfg)
     arr_input = helper.get_input(i_cfg, t_cfg)
+    arr_input = arr_input.reshape(-1, 1)
 
     m = motor.assemble_motor(m_cfg, t_cfg, arr_input[0])
     # Run obj
@@ -327,7 +328,7 @@ def run_bacteria(b_cfg, m_cfg, t_cfg, i_cfg):
     k_data = np.zeros(steps, )
     i_data = np.zeros(steps, )
     m_data = np.zeros(steps, )
-    b = bacterium.Bacterium(b_cfg, m_cfg, t_cfg)
+    b = optimizer.Bacterium(b_cfg, m_cfg, t_cfg)
 
     arr_input = helper.get_input(i_cfg, t_cfg)
     b._initialize(arr_input[0])
@@ -384,23 +385,51 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     steps, time = helper.get_timestep(t_cfg)
     env = environment.build_env(e_cfg)
     N = p_cfg.n
-
-    simulation = interface.EnvBacInterface(
-        env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
-    )
+    if isinstance(if_cfg, configs.InterfaceConfig):
+        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+    elif isinstance(if_cfg, configs.GdInterfaceConfig):
+        simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
+    else: raise NotImplementedError
     s_data = np.zeros((steps, N))
-    # k_data = np.zeros((steps, N))
-    # i_data = np.zeros((steps, N))
-    # m_data = np.zeros((steps, N))
     c_data = np.zeros((steps, 2, N))
     cw_data = np.zeros((steps, N), dtype=bool)
 
     for i in range(steps):
         s_data[i], c_data[i] = simulation.step()
-        # k_data[i] = simulation.agent.get_k()
-        # i_data[i] = simulation.agent.get_i()
-        # m_data[i] = simulation.agent.get_m()
         cw_data[i] = simulation.agent.get_cw()
+
+    data = {'s': s_data, 'c': c_data, 'cw': cw_data}
+
+    return time, env, data
+
+
+def run_pop_chemotaxis2(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+    """
+
+    :param p_cfg:
+    :param b_cfg:
+    :param m_cfg:
+    :param e_cfg:
+    :param t_cfg:
+    :param if_cfg:
+    :return: time, env, data
+    """
+    np.random.seed(0)
+    steps, time = helper.get_timestep(t_cfg)
+    env = environment.build_env(e_cfg)
+    N = p_cfg.n
+    if isinstance(if_cfg, configs.InterfaceConfig):
+        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+    elif isinstance(if_cfg, configs.GdInterfaceConfig):
+        simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
+    else: raise NotImplementedError
+    s_data = np.zeros((steps, N))
+    c_data = np.zeros((steps, 2, N))
+    cw_data = np.zeros((steps, N), dtype=bool)
+
+    for i in range(steps):
+        s_data[i], c_data[i] = simulation.step()
+        # cw_data[i] = simulation.agent.get_cw()
 
     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
 

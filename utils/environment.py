@@ -3,6 +3,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from utils.helper import cart_to_pol, pol_to_cart
+
 if __package__:
     from . import configs, graphics
 else:
@@ -16,12 +18,15 @@ else:
     )
 
 
+def sigmoid(rho, k, r_attr, r):
+    return 1 / (1 + np.exp(k * (rho - r_attr * r)))
+
+
 def build_env(config: configs.EnvironmentConfig):
     if isinstance(config, configs.Sigmoid):
-        if isinstance(config, configs.Hotpot):
-            env = Hotpot(config)
-        else:
-            env = Sigmoid(config)
+        env = Sigmoid(config)
+    elif isinstance(config, configs.Hotpot):
+        env = Hotpot(config)
     elif isinstance(config, configs.Linear):
         env = Linear(config)
     elif isinstance(config, configs.Gaussian):
@@ -62,16 +67,19 @@ class Environment:
 
     def get_s(self, xy: np.ndarray):
         """Return concentration bounded by the shared base and ``s_max``."""
-        raise NotImplementedError
-        # s = self._get_s(*args, **kwargs)
-        # return np.clip(s, self.S_BASE, self.s_max)
+        # raise NotImplementedError
+        s = self._get_s(xy)
+        return np.clip(s, self.S_BASE, self.s_max)
 
-    # def _get_s(self, *args, **kwargs):
-    #     """Calculate the environment-specific, unpadded concentration."""
-    #     raise NotImplementedError
+    def _get_s(self, *args, **kwargs):
+        """Calculate the environment-specific, unpadded concentration."""
+        raise NotImplementedError
 
     def change_s(self, c, action):
         pass
+
+    def get_grad(self, xy: np.ndarray):
+        raise NotImplementedError
 
 
 class Circle(Environment):
@@ -139,7 +147,7 @@ class Linear(Circle):
         super().__init__(config)
         self.name = 'Linear'
 
-    def get_s(self, xy: np.ndarray):
+    def _get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
         frac_r = rho / self.r
         return (1.0 - frac_r) * self.s_max
@@ -147,9 +155,18 @@ class Linear(Circle):
     def plot_env(self, *, show=True):
         return self._plot_env(
             lambda x, y: self.get_s(np.hypot(x, y)),
-            'Linear environment',
+            'Linear',
             show=show,
         )
+
+    def get_grad(self, xy: np.ndarray):
+        # rho = get_rho(xy)
+        rho, theta = cart_to_pol(xy)
+        grad_r = np.ones_like(rho) * (-1) * self.s_max / self.r
+        grad_r[rho == 0] = 0
+        dx, dy = pol_to_cart(np.array([grad_r, theta]))
+
+        return np.array([dx, dy])
 
 
 class Sigmoid(Circle):
@@ -159,19 +176,29 @@ class Sigmoid(Circle):
         self.k = config.k
         self.r_attr = config.k_attractant
 
-    def get_s(self, xy: np.ndarray):
+    def _get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
-        # f0 = self.sigmoid(0)
-        # f_end = self.sigmoid(np.sqrt(2) * self.r)
-        #
-        # return (self.sigmoid(rho) - f_end) / (f0 - f_end)
+
+        return sigmoid(rho, self.k, self.r_attr, self.r)
         return self.sigmoid(rho)
 
-    def sigmoid(self, rho):
-        return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))
+    # def sigmoid(self, rho):
+    #     return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))
 
     def change_s(self, c, action):
         pass
+
+    def get_grad(self, xy: np.ndarray):
+        rho, theta = cart_to_pol(xy)
+        sgm = sigmoid(rho, self.k, self.r_attr, self.r)
+        grad_r = sgm * (sgm-1) * self.k
+        dx, dy = pol_to_cart(np.array([grad_r, theta]))
+        return np.array([dx, dy])
+
+        # rho = get_rho(xy)
+        # sg = sigmoid(rho, self.k, self.r_attr, self.r)
+        # grad = sg * (1 - sg)
+        # return grad
 
 
 class Gaussian(Circle):
@@ -184,10 +211,19 @@ class Gaussian(Circle):
         if self.k <= 0:
             raise ValueError(f'Gaussian k must be positive, got {self.k}')
 
-    def get_s(self, xy):
+    def _get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
         sigma = self.k * self.r
         return self.s_max * np.exp(-0.5 * (rho / sigma) ** 2)
+
+    def get_grad(self, xy: np.ndarray): # TODO check correctness
+        rho = get_rho(xy)
+        sigma = self.k * self.r
+
+        raw_s = self.s_max * np.exp(-0.5 * (rho / sigma) ** 2)
+
+        grad = -(raw_s / sigma ** 2) * xy
+        return grad
 
 
 class Quadratic(Circle):
@@ -197,11 +233,22 @@ class Quadratic(Circle):
         super().__init__(config)
         self.name = 'Quadratic'
 
-    def get_s(self, xy: np.ndarray):
+    def _get_s(self, xy: np.ndarray):
         x = xy[1]
 
         s_norm = (x / self.r) ** 2
         return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
+
+    def get_grad(self, xy: np.ndarray):
+        xy = np.asarray(xy, dtype=float)
+        y = xy[1]
+
+        raw_s = self.s_max * (y / self.r) ** 2
+
+        grad = np.zeros_like(xy, dtype=float)
+        grad[1] = 2.0 * self.s_max * y / self.r ** 2
+
+        return grad
 
 
 class Saddle(Circle):
@@ -214,7 +261,7 @@ class Saddle(Circle):
         # if not 0 < self.k <= 1:
         #     raise ValueError(f'Saddle k must be in (0, 1], got {self.k}')
 
-    def get_s(self, xy: np.ndarray):
+    def _get_s(self, xy: np.ndarray):
         x = xy[0]
         y = xy[1]
         r = self.r
@@ -226,24 +273,47 @@ class Saddle(Circle):
         return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
 
 
-class Hotpot(Sigmoid):
-    def __init__(self, config):
+    def get_grad(self, xy: np.ndarray):
+        xy = np.asarray(xy, dtype=float)
+        x, y = xy
+
+        # Use self.r here to match the current _get_s().
+        scale = self.r
+        raw_s = self.s_max * (
+                0.5 + (y ** 2 - x ** 2) / (2.0 * scale ** 2)
+        )
+        grad = self.s_max * np.array([-x, y]) / scale ** 2
+
+
+class Hotpot(Circle):
+    def __init__(self, config: configs.Hotpot):
         super().__init__(config)
         self.name = 'Hotpot'
+        self.k = config.k
+        self.r_attr = config.k_attractant
 
-    def get_s(self, xy: np.ndarray):
+    def sigmoid(self, rho):
+        return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))
+
+    def _get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
         r_norm = rho / self.r
-        s = self.sigmoid(rho) + (-r_norm ** 4 + r_norm ** 2)
+        s = sigmoid(rho, self.k, self.r_attr, self.r)
+        s += (-r_norm ** 4 + r_norm ** 2)
         return s
 
+    def get_grad(self, xy: np.ndarray):
+        rho = get_rho(xy)
+        r_norm = rho / self.r
+        sgm = sigmoid(rho, self.k, self.r_attr, self.r)
 
-# class Sharp(Circle):
-#     def __init__(self, config):
-#         super().__init__(config)
-#
-#     def get_s(self, rho):
-#         pass
+        raw_s = sgm - r_norm ** 4 + r_norm ** 2
+        grad = (
+            -self.k * sgm * (1.0 - sgm)
+            + (2.0 * r_norm - 4.0 * r_norm ** 3) / self.r
+        )
+
+        return grad
 
 
 def main():

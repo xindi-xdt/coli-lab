@@ -1,5 +1,19 @@
 # Agent guide router
 
+
+## Introduction to this project
+Project assesses the properties of a bacteria-inspired optimizer. The bacteria optimizer looks for the location with the 
+highest attractant S (or lowest repellent). It solves a gradient ascent problem for attractant, and descent for 
+repellent.
+
+Folder utils/ contains most reusable functions and should be called by experiments/<num>/run.py
+- optimizer.py, class Bacteria performs chemotaxis control, and class GradientDescent is a comparison.
+- motor.py simulates the bacterium's motor
+
+
+If AGENTS.md section "Repository structure" out of date with project, update and tell user.
+
+
 ## Command line terms
 - "Files in 001" means files in experiments/001/, extrapolate to other numbers.
 - "Debug": 
@@ -31,14 +45,14 @@ reusable, and testible manner.
 ├── pyproject.toml
 ├── utils/    # Reusable code
 │   ├── analyses.py
-│   ├── bacterium.py
+│   ├── optimizer.py
 │   ├── configs.py
 │   ├── environment.py
 │   ├── experiments.py
 │   ├── helper.py
 │   ├── interface.py
 │   ├── motor.py
-│   ├── plot.py
+│   ├── graphics.py
 │   └── test.py
 └── uv.lock
 ```

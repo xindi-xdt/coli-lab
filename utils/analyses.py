@@ -14,7 +14,7 @@ from utils.helper import get_tumble_count
 from utils.graphics import plot_env
 
 if __package__:
-    from . import bacterium, configs, environment, helper, interface, motor
+    from . import optimizer, configs, environment, helper, interface, motor, graphics
 else:
     import sys
 
@@ -27,6 +27,7 @@ else:
         helper,
         interface,
         motor,
+        graphics
     )
 
 
@@ -168,7 +169,7 @@ def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
     return fig
 
 
-def plot_pop_chemotaxis(time, env, data):
+def plot_pop_chemotaxis(time, env, data, colorscheme):
     # TODO: 1. When number of bacteria > 5, do not
     fig, ax = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
 
@@ -184,27 +185,9 @@ def plot_pop_chemotaxis(time, env, data):
     return fig, fig_env
 
 
-def _one_second_sample_indices(time: np.ndarray) -> np.ndarray:
-    """Return indices nearest to one-second intervals in a time array."""
-
-    sample_times = np.arange(time[0], time[-1] + 1e-12, 1.0)
-    indices = np.searchsorted(time, sample_times)
-    indices = np.clip(indices, 0, time.size - 1)
-
-    # searchsorted chooses the point after a requested time. Use the previous
-    # point instead when it is closer, which also supports non-uniform arrays.
-    previous = np.maximum(indices - 1, 0)
-    use_previous = (
-            np.abs(time[previous] - sample_times)
-            < np.abs(time[indices] - sample_times)
-    )
-    indices[use_previous] = previous[use_previous]
-
-    return np.unique(indices)
-
 
 def _plot_s(time, s_data, ax):
-    sample_indices = _one_second_sample_indices(time)
+    sample_indices = graphics._one_second_sample_indices(time)
     s_mean = np.mean(s_data, axis=1)
     s_sd = np.std(s_data, axis=1)
 
@@ -227,7 +210,7 @@ def _plot_s(time, s_data, ax):
 
 
 def _plot_cw(time, cw_data, ax):
-    sample_indices = _one_second_sample_indices(time)
+    sample_indices = graphics._one_second_sample_indices(time)
     tumble_probability = np.mean(cw_data, axis=1)
 
     ax.plot(

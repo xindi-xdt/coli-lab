@@ -116,6 +116,7 @@ class LeakyIntegrateFireMotor(Motor):
 
     def __init__(self, motor_config: configs.LeakyIntegrateFire, time_config: configs.TimeConfig, i0: float, N: int):
         super().__init__(motor_config, time_config)
+        self.N = N
         self.state = np.zeros((2, N), dtype=np.float64)
         self._initialize(i0)
 
@@ -140,14 +141,17 @@ class LeakyIntegrateFireMotor(Motor):
         """
         reset = self.config.reset
         above_th = (self.state[0] >= self.config.v_threshold)
+        i_s = np.zeros(self.N, dtype=bool)
+        i_s[above_th] = True
+        self.state[0][above_th] = reset
 
-        if above_th:
-            # Emit a spike, reset.
-            i_s = 1
-
-            self.state[0] = reset
-        else:
-            i_s = 0
+        # if above_th:
+        #     # Emit a spike, reset.
+        #     i_s = 1
+        #
+        #     self.state[0] = reset
+        # else:
+        #     i_s = 0
         i = np.array([i_m, i_s])
         grad, items = self.grad(i, fetch)
         self.state = self.state + grad * self.dt

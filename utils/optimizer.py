@@ -1,7 +1,9 @@
+from collections.abc import Callable
+
 import numpy as np
 
 if __package__:
-    from . import motor
+    from . import motor, configs
 else:
     import sys
     from pathlib import Path
@@ -10,6 +12,7 @@ else:
     sys.path.insert(0, str(project_root))
     from utils import (
         motor,
+        configs
     )
 
 
@@ -23,6 +26,13 @@ def build_motor(m_config, t_config, i0, N=1):
         return None
     else:
         return motor.assemble_motor(m_config, t_config, i0, N)
+
+def assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg):
+    if isinstance(b_cfg, configs.BacteriaConfig):
+        return Bacteria(p_cfg, b_cfg, m_cfg, t_cfg)
+    elif isinstance(b_cfg, configs.GradientDescent):
+        return GradientDescent(p_cfg, b_cfg, t_cfg)
+    raise NotImplementedError
 
 
 
@@ -127,6 +137,8 @@ class Bacterium:
             raise NotImplementedError('Motor is None')
 
 
+
+
 class Bacteria:
     """
     state (n,): K
@@ -216,4 +228,136 @@ class Bacteria:
         return None
 
     def get_cw(self):
-        return self.motors.get_cw()
+        if self.motors is not None:
+            return self.motors.get_cw()
+        return None
+
+
+class GradientDescent:
+    """Minimize a scalar loss with gradient descent.
+
+    The loss may represent repellent concentration directly. To seek an
+    attractant maximum, minimize the negative concentration instead.
+    """
+
+    def __init__(self, p_cfg, b_cfg, t_cfg):
+        self.n = p_cfg.n
+        self.lr = b_cfg.lr
+        self.dt = t_cfg.dt
+        self.difference_step = b_cfg.d_step
+
+    def step(self, grad):
+        d_xy = grad * self.lr * self.dt
+
+        return d_xy
+    # def __init__(
+    #     self,
+    #     initial_state,
+    #     lr: float,
+    #     *,
+    #     difference_step: float = 1e-6,
+    #     project: Callable[[np.ndarray], np.ndarray] | None = None,
+    # ):
+    #     self.state = np.asarray(initial_state, dtype=np.float64).copy()
+    #     self.lr = float(lr)
+    #     self.difference_step = float(difference_step)
+    #     self.project = project
+    #     self.last_gradient = np.zeros_like(self.state)
+    #
+    #     if self.state.size == 0 or not np.all(np.isfinite(self.state)):
+    #         raise ValueError('initial_state must contain finite values')
+    #     if not np.isfinite(self.lr) or self.lr <= 0:
+    #         raise ValueError('lr must be positive and finite')
+    #     if not np.isfinite(self.difference_step) or self.difference_step <= 0:
+    #         raise ValueError('difference_step must be positive and finite')
+
+    # def step(
+    #     self,
+    #     loss: Callable[[np.ndarray], float] | None = None,
+    #     *,
+    #     gradient: Callable[[np.ndarray], np.ndarray] | None = None,
+    # ) -> np.ndarray:
+    #     """Take one step using a loss or its analytical gradient."""
+    #     if gradient is None:
+    #         if loss is None:
+    #             raise ValueError('loss or gradient must be provided')
+    #         grad = self.grad(loss)
+    #     else:
+    #         grad = self._validate_gradient(gradient(self.state.copy()))
+    #
+    #     updated_state = self.state - self.lr * grad
+    #     if self.project is not None:
+    #         updated_state = np.asarray(
+    #             self.project(updated_state.copy()),
+    #             dtype=np.float64,
+    #         )
+    #         if updated_state.shape != self.state.shape:
+    #             raise ValueError(
+    #                 'project output must have the same shape as state: '
+    #                 f'expected {self.state.shape}, got {updated_state.shape}'
+    #             )
+    #
+    #     if not np.all(np.isfinite(updated_state)):
+    #         raise ValueError('updated state must contain finite values')
+    #
+    #     self.last_gradient = grad.copy()
+    #     self.state = updated_state
+    #     return self.get_state()
+    #
+    # def grad(self, loss: Callable[[np.ndarray], float]) -> np.ndarray:
+    #     """Estimate the loss gradient using central finite differences."""
+    #     gradient = np.zeros_like(self.state)
+    #     step = self.difference_step
+    #
+    #     for index in np.ndindex(self.state.shape):
+    #         state_before = self.state.copy()
+    #         state_after = self.state.copy()
+    #         state_before[index] -= step
+    #         state_after[index] += step
+    #
+    #         value_before = self._loss_value(loss, state_before)
+    #         value_after = self._loss_value(loss, state_after)
+    #         gradient[index] = (value_after - value_before) / (2 * step)
+    #
+    #     return gradient
+    #
+    # def get_state(self) -> np.ndarray:
+    #     return self.state.copy()
+    #
+    # def _validate_gradient(self, gradient) -> np.ndarray:
+    #     gradient = np.asarray(gradient, dtype=np.float64)
+    #     if gradient.shape != self.state.shape:
+    #         raise ValueError(
+    #             'gradient output must have the same shape as state: '
+    #             f'expected {self.state.shape}, got {gradient.shape}'
+    #         )
+    #     if not np.all(np.isfinite(gradient)):
+    #         raise ValueError('gradient output must contain finite values')
+    #     return gradient
+    #
+    # @staticmethod
+    # def _loss_value(
+    #     loss: Callable[[np.ndarray], float],
+    #     state: np.ndarray,
+    # ) -> float:
+    #     value = np.asarray(loss(state), dtype=np.float64)
+    #     if value.size != 1:
+    #         raise ValueError('loss must return one scalar value')
+    #
+    #     scalar_value = float(value.reshape(-1)[0])
+    #     if not np.isfinite(scalar_value):
+    #         raise ValueError('loss must return a finite value')
+    #     return scalar_value
+
+
+class Nesterov(GradientDescent):
+    def __init__(self, p_cfg, b_cfg, m_cfg, t_cfg):
+        super().__init__()
+        pass
+
+    def step(self, s):
+        pass
+    def grad(self, s):
+        dk = None
+        return dk
+

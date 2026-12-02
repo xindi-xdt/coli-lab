@@ -147,3 +147,19 @@ def get_tumble_count(cw_trace):
             tumble_started = False
 
     return event_count
+
+
+def cart_to_pol(c):
+    """Convert polar to cartesian coordinates"""
+    x = c[0]
+    y = c[1]
+
+    return np.array((np.hypot(x, y), np.arctan2(y, x)))
+
+
+def pol_to_cart(c: np.ndarray):
+    """Convert cartesian to polar coordinates"""
+    r = c[0]  # n,
+    theta = c[1]  # n,
+
+    return np.array([r * np.cos(theta), r * np.sin(theta)])
