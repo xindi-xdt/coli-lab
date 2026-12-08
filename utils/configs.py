@@ -60,6 +60,7 @@ class TimeConfig:
     t: float = 10
     dt: float = 0.001
     unit: str = "s"
+    dt_record: float=0.1
 
 @dataclass(kw_only=True)
 class OptimizerConfig:
@@ -120,7 +121,7 @@ class Linear(EnvironmentConfig):
 
 @dataclass(kw_only=True)
 class Gaussian(EnvironmentConfig):
-    k: float  # Standard deviation as a fraction of the environment radius.
+    width: float  # Standard deviation as a fraction of the environment radius.
 
 
 @dataclass(kw_only=True)

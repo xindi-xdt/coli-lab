@@ -3,14 +3,25 @@ import numpy as np
 from . import optimizer, environment
 from .helper import cart_to_pol, pol_to_cart
 
+class Interface:
+    def __init__(self, env: environment.Environment, ):
+        self.env = env
+        self.agent_xy = np.array([np.nan]) # TODO
 
-class EnvBacInterface:
+    def get_data(self):
+        return self.get_s(), self.agent_xy.copy()
+
+    def get_s(self):
+        return self.env.get_s(self.agent_xy)
+
+
+class EnvBacInterface(Interface):
     def __init__(self, env: environment.Environment, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg=None):
         """
         Default: angle_increment = 20 rad/s, speed = 25 um/s
-        :param env:
-        :param agent:
+
         """
+        super().__init__(env)
         self.config = if_cfg
 
         self.N = p_cfg.n if p_cfg is not None else 1
@@ -23,13 +34,14 @@ class EnvBacInterface:
         rad = self.config.angle_rad_per_s
         speed = self.config.speed_um_per_s
         if self.unit == 's':
-            self.d_theta = np.ones(self.N, dtype=np.float64) * rad * self.dt
+            # self.d_theta = np.ones(self.N, dtype=np.float64) * rad * self.dt
             self.speed = speed * self.dt
         elif self.unit == 'ms':
-            self.d_theta = rad * self.dt * 0.001
+            # self.d_theta = rad * self.dt * 0.001
             self.speed = speed * self.dt * 0.001
 
-        self.agent_xy, self.agent_hd = self._initialize()  # Agent xy coordinate, agent head direction (rad)
+        # Initialize
+        self.agent_xy, self.agent_hd = self._initialize()  # Agent xy coordinate, agent head orientation (rad)
         s0 = self.get_s()
 
         b = optimizer.assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg)
@@ -38,14 +50,13 @@ class EnvBacInterface:
         self.agent = b
 
 
-
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
-        self.rng = np.random.default_rng()
-        self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
+        self.rng = np.random.default_rng(seed=0)
+        # self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
 
-
-    def get_s(self):
-        return self.env.get_s(self.agent_xy)
+    #
+    # def get_s(self):
+    #     return self.env.get_s(self.agent_xy)
 
     def step(self):
         """
@@ -55,15 +66,15 @@ class EnvBacInterface:
 
         :return:
         """
-        s = self.get_s()
-
         # Agent updates its own state
-        self.agent.step(s)
+        self.agent.step(self.get_s())
 
         agent_cw = self.agent.get_cw()
 
-        self.agent_hd[agent_cw] += self.d_theta[agent_cw]
+        # For those that are tumbling, increment hd by d_theta
+        # self.agent_hd[agent_cw] += self.d_theta[agent_cw]
 
+        # For those that are not tumbling, move along head_dir at v=self.speed
         head_dir = self.agent_hd[~agent_cw]
         self.agent_xy[0][~agent_cw] += np.cos(head_dir) * self.speed
         self.agent_xy[1][~agent_cw] += np.sin(head_dir) * self.speed
@@ -71,16 +82,29 @@ class EnvBacInterface:
         # Environment enforces spatial constraints
         self.bound()
 
-        if self.config.random_hd_sign:
-            # Tumble memory
-            # Find the ones that ended a tumble: now ccw, prev cw
-            cw_end = ~agent_cw * self.tumble_memory
+        # Find the ones that just started a tumble: now cw, prev ccw
+        cw_start = agent_cw * (~self.tumble_memory)
+        n_start = cw_start.sum()
+        hd_abs = self.rng.normal(loc=2 * np.pi / 3, scale=np.pi / 6, size=n_start)
+        hd_sign = self.rng.choice([-1, 1], size=n_start)
 
-            # For the ones that ended a tumble, update d_theta (default: + / ccw)
-            n_cw_end = cw_end.sum() # TODO: clean
-            self.d_theta[cw_end] = self.d_theta[cw_end] * self.rng.choice([-1, 1], size=n_cw_end)
-            # Update memory
-            self.tumble_memory = agent_cw.copy()
+        self.agent_hd[cw_start] += hd_abs * hd_sign
+        self.agent_hd[cw_start] %= 2 * np.pi
+
+        # if self.config.random_hd_sign:
+        #     # Tumble memory
+        #     # Find the ones that ended a tumble: now ccw, prev cw
+        #     cw_end = ~agent_cw * self.tumble_memory
+        #
+        #     # For the ones that ended a tumble, update d_theta (default: + / ccw)
+        #     n_cw_end = cw_end.sum()
+        #     self.d_theta[cw_end] = self.d_theta[cw_end] * self.rng.choice([-1, 1], size=n_cw_end)
+
+        # Update memory
+        self.tumble_memory = agent_cw.copy()
+
+        # Sense at new location
+        s = self.get_s()
 
         return s, self.agent_xy.copy()
 
@@ -118,7 +142,7 @@ class EnvBacInterface:
             return pol_to_cart(c), hd
 
 
-class EnvGdInterface:
+class EnvGdInterface(Interface):
     def __init__(self, env: environment.Environment, o_cfg, if_cfg, t_cfg, p_cfg=None):
         """
 
@@ -128,6 +152,7 @@ class EnvGdInterface:
         :param t_cfg:
         :param p_cfg:
         """
+        super().__init__(env)
         self.config = if_cfg
 
         self.N = p_cfg.n if p_cfg is not None else 1
@@ -137,7 +162,6 @@ class EnvGdInterface:
         self.dt = t_cfg.dt
 
         self.agent_xy = self._initialize()  # Agent xy coordinate, agent head direction (rad)
-        # s0 = self.get_s()
 
         gd = optimizer.GradientDescent(p_cfg, o_cfg, t_cfg)
 
@@ -148,8 +172,11 @@ class EnvGdInterface:
         self.rng = np.random.default_rng()
         self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
 
-    def get_s(self):
-        return self.env.get_s(self.agent_xy)
+    # def get_s(self):
+    #     return self.env.get_s(self.agent_xy)
+
+    # def get_data(self):
+    #     return self.get_s(), self.agent_xy.copy()
 
     def step(self):
         """
@@ -159,8 +186,6 @@ class EnvGdInterface:
 
         :return:
         """
-        s = self.get_s()
-
         # Agent updates its own state
         grad = self.env.get_grad(self.agent_xy)
         d_xy = self.agent.step(grad)
@@ -173,7 +198,7 @@ class EnvGdInterface:
         # Environment enforces spatial constraints
         self.bound()
 
-        return s, self.agent_xy.copy()
+        return self.get_data()
 
     def bound(self):
         r = self.env.r

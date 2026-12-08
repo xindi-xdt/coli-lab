@@ -10,11 +10,11 @@ import scipy.stats as stats
 import seaborn as sns
 
 from utils.experiments import run_chemotaxis, run_motor, run_bacteria
-from utils.helper import get_tumble_count
 from utils.graphics import plot_env
+from utils.helper import get_tumble_count
 
 if __package__:
-    from . import optimizer, configs, environment, helper, interface, motor, graphics
+    from . import configs, environment, helper, interface, motor, graphics
 else:
     import sys
 
@@ -170,11 +170,12 @@ def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
 
 
 def plot_pop_chemotaxis(time, env, data, colorscheme):
-    # TODO: 1. When number of bacteria > 5, do not
-    fig, ax = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
+    fig, ax = plt.subplots(3, 1, sharex=True, figsize=(10, 6))
 
-    _plot_s(time, data['s'], ax[0])
-    _plot_cw(time, data['cw'], ax[1])
+    s_mean = _plot_s(time, data['s'], ax[0])
+    _plot_autocorr(time, s_mean, ax[1])
+    _plot_cw(time, data['cw'], ax[2])
+
     fig.suptitle(f'Population chemotaxis (n={data["s"].shape[1]})')
     fig.tight_layout()
 
@@ -184,6 +185,36 @@ def plot_pop_chemotaxis(time, env, data, colorscheme):
 
     return fig, fig_env
 
+
+def corr(X, Y):
+    if np.ptp(X) == 0 or np.ptp(Y) == 0:
+        return np.nan
+    return np.corrcoef(X, Y)[0, 1]
+
+
+def _plot_autocorr(time, s_mean, ax):
+    """Plot autocorrelation between now and 1s before. If |r| resembles memory/same trend as 1 s ago"""
+    # Assume time is 0, 0.1, 0.2, ... in s.
+    tau = 10  # t_shift
+    w = 20  # time window
+    half_w = int(w / 2)
+
+    r = np.full(s_mean.shape, np.nan)
+
+    for i in range(half_w + tau, s_mean.shape[0] - half_w):
+        X = s_mean[i - half_w - tau: i + half_w - tau]
+        Y = s_mean[i - half_w: i + half_w]
+
+        r[i] = corr(X, Y)
+    # for i in range(10, s_mean.shape[0] - (10 - 1)):
+    #     X = s_mean[i - 10:i]
+    #     Y = s_mean[i:i + 10]
+
+    # Plot corr
+    ax.plot(time, r)
+    ax.set(ylabel='R', title='Autocorrelation R(t)')
+    ax.grid(alpha=0.3)
+    ax.legend()
 
 
 def _plot_s(time, s_data, ax):
@@ -208,6 +239,8 @@ def _plot_s(time, s_data, ax):
     ax.grid(alpha=0.3)
     ax.legend()
 
+    return s_mean
+
 
 def _plot_cw(time, cw_data, ax):
     sample_indices = graphics._one_second_sample_indices(time)
@@ -229,6 +262,7 @@ def _plot_cw(time, cw_data, ax):
 
 def _plot_trace(env, trace_data, ax_env, time=None):
     pass
+
 
 def frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
     """
@@ -463,7 +497,7 @@ def chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     )
 
     fig_2d, ax_2d = plt.subplots(figsize=(7, 6))
-    plot_env(e, ax_2d, c_data) # TODO: , time=time
+    plot_env(e, ax_2d, c_data)  # TODO: , time=time
     fig_2d.suptitle('Chemotaxis response')
 
     fig_skim, ax_skim = plt.subplots(4, 1, sharex=True, figsize=(12, 9))
@@ -928,5 +962,3 @@ def metric_s(time, s_data: np.ndarray) -> tuple[float, float, float]:
     grad = float(np.polyfit(initial_time, initial_mean, deg=1)[0])
 
     return sd, plateau, grad
-
-

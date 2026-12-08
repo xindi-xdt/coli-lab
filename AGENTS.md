@@ -40,9 +40,13 @@ reusable, and testible manner.
 ├── AGENTS.md
 ├── experiments/  # Experiment folders in order 001, 002, ...
 │   ├── 001/
-│   └── 002/
+│   ├── 002/
+│   ├── 003/
+│   ├── 004/
+│   └── 005/
 ├── pixijs/   # For video generation
 ├── pyproject.toml
+├── tutorials/  # Tutorial Markdown files
 ├── utils/    # Reusable code
 │   ├── analyses.py
 │   ├── optimizer.py
@@ -53,6 +57,7 @@ reusable, and testible manner.
 │   ├── interface.py
 │   ├── motor.py
 │   ├── graphics.py
+│   ├── old-code-dump
 │   └── test.py
 └── uv.lock
 ```
@@ -65,7 +70,7 @@ structure:
 ├── 001/
     ├── run.py # Simulation code, run and store results in ./artifacts
     ├── report.md # A short report using plots from artifacts/
-    └── artifacts/  # Store figures generated from 001.py
+    └── artifacts/  # Store figures generated from run.py
 ```
 
 [//]: # (Start with [README.md]&#40;README.md&#41; for the repository overview. This file is a)

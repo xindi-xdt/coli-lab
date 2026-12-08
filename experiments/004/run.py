@@ -22,7 +22,7 @@ LIF_MOTOR_CONFIG = configs.LeakyIntegrateFire(k1=7, k2=25,)
 LIN_ENV_CONFIG = configs.Linear(r_um=100, s_max=1)
 QUAD_ENV_CONFIG = configs.Quadratic(r_um=100, s_max=1)
 SIG_ENV_CONFIG = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
-GS_ENV_CONFIG = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+GS_ENV_CONFIG = configs.Gaussian(r_um=100, s_max=1, width=0.3)
 SAD_ENV_CONFIG = configs.Saddle(r_um=100, s_max=1, k=0.5)
 
 HP_ENV_CONFIG = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)
@@ -63,7 +63,7 @@ def f5():
 
     e1_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     e2_cfg = configs.Linear(r_um=100, s_max=1)
-    e3_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+    e3_cfg = configs.Gaussian(r_um=100, s_max=1, width=0.3)
     e4_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     e5_cfg = configs.Quadratic(r_um=100, s_max=1)
     e_configs = [e1_cfg, e2_cfg, e3_cfg, e5_cfg]
@@ -136,7 +136,7 @@ def f6():
     # speed = [1]
     # speed = [1, 100]
     e1_cfg = configs.Linear(r_um=100, s_max=1)
-    e2_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+    e2_cfg = configs.Gaussian(r_um=100, s_max=1, width=0.3)
     e3_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     e4_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     e5_cfg = configs.Quadratic(r_um=100, s_max=1)
@@ -222,8 +222,7 @@ def plot_one_chem(m_cfg, e_cfg, if_cfg, i_st):
 
 def f7(m_cfg, e_cfg, v):
     """Plot 100 bacteria attractant."""
-    vs = []
-    p_cfg = configs.PopulationConfig(n=100)
+    p_cfg = configs.PopulationConfig(n=1)
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
@@ -237,7 +236,7 @@ def f7(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data)
+    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data, colorscheme=0)
     fig.show()
     fig_env.show()
 
@@ -253,7 +252,7 @@ def main():
     # for i in [0.2, 0.6]:
     #     plot_one_chem(FN_MOTOR_CONFIG, SIG_ENV_CONFIG, if_cfg, i_st=i)
 
-    f7(FN_MOTOR_CONFIG, GS_ENV_CONFIG, v=60)
+    f7(FN_MOTOR_CONFIG, GS_ENV_CONFIG, v=30)
 
 
 if __name__ == '__main__':

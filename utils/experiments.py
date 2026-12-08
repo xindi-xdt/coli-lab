@@ -383,6 +383,8 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     """
     np.random.seed(0)
     steps, time = helper.get_timestep(t_cfg)
+    steps_rec, itv_rec = helper.get_steps_record(t_cfg)
+
     env = environment.build_env(e_cfg)
     N = p_cfg.n
     if isinstance(if_cfg, configs.InterfaceConfig):
@@ -390,47 +392,66 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     elif isinstance(if_cfg, configs.GdInterfaceConfig):
         simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
     else: raise NotImplementedError
-    s_data = np.zeros((steps, N))
-    c_data = np.zeros((steps, 2, N))
-    cw_data = np.zeros((steps, N), dtype=bool)
 
-    for i in range(steps):
-        s_data[i], c_data[i] = simulation.step()
-        cw_data[i] = simulation.agent.get_cw()
+    s_data = np.zeros((steps_rec, N))
+    c_data = np.zeros((steps_rec, 2, N))
+    cw_data = np.zeros((steps_rec, N), dtype=bool)
 
-    data = {'s': s_data, 'c': c_data, 'cw': cw_data}
-
-    return time, env, data
-
-
-def run_pop_chemotaxis2(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
-    """
-
-    :param p_cfg:
-    :param b_cfg:
-    :param m_cfg:
-    :param e_cfg:
-    :param t_cfg:
-    :param if_cfg:
-    :return: time, env, data
-    """
-    np.random.seed(0)
-    steps, time = helper.get_timestep(t_cfg)
-    env = environment.build_env(e_cfg)
-    N = p_cfg.n
-    if isinstance(if_cfg, configs.InterfaceConfig):
-        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
-    elif isinstance(if_cfg, configs.GdInterfaceConfig):
-        simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
-    else: raise NotImplementedError
-    s_data = np.zeros((steps, N))
-    c_data = np.zeros((steps, 2, N))
-    cw_data = np.zeros((steps, N), dtype=bool)
-
-    for i in range(steps):
-        s_data[i], c_data[i] = simulation.step()
-        # cw_data[i] = simulation.agent.get_cw()
+    # Initialize i=0
+    s_data[0], c_data[0] = simulation.get_data()
+    if isinstance(b_cfg, configs.GradientDescent):
+        for i in range(1, steps):
+            if i % itv_rec == 0:
+                j = int(i // itv_rec)
+                s_data[j], c_data[j] = simulation.step()
+                # cw_data[j] = simulation.agent.get_cw()
+            else:
+                simulation.step()
+    else:
+        for i in range(1, steps):
+            if i % itv_rec == 0:
+                j = int(i // itv_rec)
+                s_data[j], c_data[j] = simulation.step()
+                cw_data[j] = simulation.agent.get_cw()
+            else:
+                simulation.step()
 
     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
 
     return time, env, data
+
+
+# def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+#     """
+#
+#     :param p_cfg:
+#     :param b_cfg:
+#     :param m_cfg:
+#     :param e_cfg:
+#     :param t_cfg:
+#     :param if_cfg:
+#     :return: time, env, data
+#     """
+#     np.random.seed(0)
+#     steps, time = helper.get_timestep(t_cfg)
+#     env = environment.build_env(e_cfg)
+#     N = p_cfg.n
+#     if isinstance(if_cfg, configs.InterfaceConfig):
+#         simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+#     elif isinstance(if_cfg, configs.GdInterfaceConfig):
+#         simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
+#     else: raise NotImplementedError
+#     s_data = np.zeros((steps, N))
+#     c_data = np.zeros((steps, 2, N))
+#     cw_data = np.zeros((steps, N), dtype=bool)
+#
+#     # Initialize i=0
+#     s_data[0], c_data[0] = simulation.get_data()
+#
+#     for i in range(1, steps):
+#         s_data[i], c_data[i] = simulation.step()
+#         # cw_data[i] = simulation.agent.get_cw()
+#
+#     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
+#
+#     return time, env, data

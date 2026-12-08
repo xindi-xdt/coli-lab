@@ -42,6 +42,14 @@ def get_timestep(time_config):
         print(f't = {t} s, dt = {dt} s.\n')
     else:
         raise NotImplementedError(f'Unit {unit} is not supported.')
+
+
+    dt_record = time_config.dt_record
+    steps_record = int(t / dt_record + 1)
+
+    time = np.linspace(0, t, steps_record)
+
+
     return steps, time
 
 
@@ -53,6 +61,16 @@ def get_step(time_config):
     steps = int(t / dt + 1)
     return steps
 
+
+def get_steps_record(t_cfg: configs.TimeConfig):
+    t = t_cfg.t
+    dt = t_cfg.dt
+    dt_record = t_cfg.dt_record
+
+    steps_record = int(t / dt_record + 1)
+    # time = np.linspace(0, t, steps_record)
+    itv_rec = int(dt_record /dt)
+    return steps_record, itv_rec
 
 def get_input(input_config, time_config):
     start = input_config.start
@@ -163,3 +181,22 @@ def pol_to_cart(c: np.ndarray):
     theta = c[1]  # n,
 
     return np.array([r * np.cos(theta), r * np.sin(theta)])
+
+
+def get_labels(e_configs):
+    labels = []
+    for i, e_cfg in enumerate(e_configs):
+        if isinstance(e_cfg, configs.Sigmoid):
+            labels.append('Sigmoid')
+        elif isinstance(e_cfg, configs.Linear):
+            labels.append('Linear')
+        elif isinstance(e_cfg, configs.Gaussian):
+            labels.append('Gaussian')
+        elif isinstance(e_cfg, configs.Quadratic):
+            labels.append('Quadratic')
+        elif isinstance(e_cfg, configs.Saddle):
+            labels.append('Saddle')
+        elif isinstance(e_cfg, configs.Hotpot):
+            labels.append('Hotpot')
+
+    return labels

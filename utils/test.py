@@ -109,7 +109,7 @@ def tune_lif():
     """
     time_config = configs.TimeConfig(t=10, dt=0.001, unit='s')
     motor_config = deepcopy(configs.lif_motor_config)
-    motor_config.k = 2.25
+    motor_config.width = 2.25
     motor_config.reset = 0.86
 
     steps, time = helper.get_timestep(time_config)

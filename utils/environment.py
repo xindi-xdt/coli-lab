@@ -169,6 +169,37 @@ class Linear(Circle):
         return np.array([dx, dy])
 
 
+class Gaussian(Circle):
+    """A radial Gaussian whose standard deviation is ``k * radius``."""
+
+    def __init__(self, config: configs.Gaussian):
+        super().__init__(config)
+        self.name = 'Gaussian'
+        self.w = config.width
+        if self.w <= 0:
+            raise ValueError(f'Gaussian width must be positive, got {self.w}')
+
+    def _get_s(self, xy: np.ndarray):
+        # self.s_max * np.exp(-0.5 / (self.k ** 2) * (rho / self.r) ** 2)
+        # rho = get_rho(xy)
+        x = xy[0]
+        y = xy[1]
+        # r_tilde = rho
+        num = x ** 2 + y ** 2
+        denom = 2 * (self.r * self.w) ** 2
+
+        return self.s_max * np.exp(-num/denom)
+
+    def get_grad(self, xy: np.ndarray):
+
+        s = self._get_s(xy) # TODO: no clipping
+        sigma = self.w * self.r
+
+
+        grad = -s / sigma ** 2 * xy
+        return grad
+
+
 class Sigmoid(Circle):
     def __init__(self, config: configs.Sigmoid):
         super().__init__(config)
@@ -191,7 +222,7 @@ class Sigmoid(Circle):
     def get_grad(self, xy: np.ndarray):
         rho, theta = cart_to_pol(xy)
         sgm = sigmoid(rho, self.k, self.r_attr, self.r)
-        grad_r = sgm * (sgm-1) * self.k
+        grad_r = sgm * (sgm - 1) * self.k
         dx, dy = pol_to_cart(np.array([grad_r, theta]))
         return np.array([dx, dy])
 
@@ -199,31 +230,6 @@ class Sigmoid(Circle):
         # sg = sigmoid(rho, self.k, self.r_attr, self.r)
         # grad = sg * (1 - sg)
         # return grad
-
-
-class Gaussian(Circle):
-    """A radial Gaussian whose standard deviation is ``k * radius``."""
-
-    def __init__(self, config: configs.Gaussian):
-        super().__init__(config)
-        self.name = 'Gaussian'
-        self.k = config.k
-        if self.k <= 0:
-            raise ValueError(f'Gaussian k must be positive, got {self.k}')
-
-    def _get_s(self, xy: np.ndarray):
-        rho = get_rho(xy)
-        sigma = self.k * self.r
-        return self.s_max * np.exp(-0.5 * (rho / sigma) ** 2)
-
-    def get_grad(self, xy: np.ndarray): # TODO check correctness
-        rho = get_rho(xy)
-        sigma = self.k * self.r
-
-        raw_s = self.s_max * np.exp(-0.5 * (rho / sigma) ** 2)
-
-        grad = -(raw_s / sigma ** 2) * xy
-        return grad
 
 
 class Quadratic(Circle):
@@ -272,7 +278,6 @@ class Saddle(Circle):
         # normalized_s = 0.5 + (y ** 2 - x ** 2) / (2 * scale ** 2)
         return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
 
-
     def get_grad(self, xy: np.ndarray):
         xy = np.asarray(xy, dtype=float)
         x, y = xy
@@ -307,19 +312,28 @@ class Hotpot(Circle):
         r_norm = rho / self.r
         sgm = sigmoid(rho, self.k, self.r_attr, self.r)
 
-        raw_s = sgm - r_norm ** 4 + r_norm ** 2
-        grad = (
+        # TODO: codex, double check
+        grad_r = (
             -self.k * sgm * (1.0 - sgm)
             + (2.0 * r_norm - 4.0 * r_norm ** 3) / self.r
         )
+        radial_unit = np.divide(
+            xy, rho, out=np.zeros_like(xy, dtype=float), where=rho > 0
+        )
+        # raw_s = sgm - r_norm ** 4 + r_norm ** 2
+        # grad = (
+        #         -self.k * sgm * (1.0 - sgm)
+        #         + (2.0 * r_norm - 4.0 * r_norm ** 3) / self.r
+        # return grad  # TODO: this version is wrong only bottom-left quadrant
 
-        return grad
+        return grad_r * radial_unit
+
 
 
 def main():
     sig_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     lin_cfg = configs.Linear(r_um=100, s_max=1)
-    gs_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+    gs_cfg = configs.Gaussian(r_um=100, s_max=1, width=0.3)
     quad_cfg = configs.Quadratic(r_um=100, s_max=1)
     sad_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     hot_cfg = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)

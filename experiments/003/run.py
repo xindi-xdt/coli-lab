@@ -217,7 +217,7 @@ def demo_pop_analysis():
     # speed = [1, 25, 50]
     e1_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     e2_cfg = configs.Linear(r_um=100, s_max=1)
-    e3_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+    e3_cfg = configs.Gaussian(r_um=100, s_max=1, width=0.3)
     e4_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     e_configs = [e1_cfg, e2_cfg, e3_cfg, e4_cfg]
     labels = ['Sigmoid', 'Linear', 'Gaussian', 'Quadratic']
@@ -332,7 +332,7 @@ def demo_pop_chemo_fn_linear(v=25):
 
 def demo_pop_chemo_fn_gaussian(v=25):
     m_cfg = FN_MOTOR_CONFIG
-    e_cfg = configs.Gaussian(r_um=100, s_max=1, k=0.3)
+    e_cfg = configs.Gaussian(r_um=100, s_max=1, width=0.3)
     plot_pop_chem(m_cfg, e_cfg, v)
 
 

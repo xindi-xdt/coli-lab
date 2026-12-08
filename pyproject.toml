@@ -9,3 +9,8 @@ dependencies = [
     "scipy>=1.18.1",
     "seaborn>=0.13.2",
 ]
+
+[dependency-groups]
+dev = [
+    "mkdocs>=1.6.1",
+]

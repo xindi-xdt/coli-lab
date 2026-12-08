@@ -103,7 +103,7 @@ if __name__ == "__main__":
     main()
 
 
-def plot_speeds(data_path, labels=None, color=0):
+def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
     """Plot saved attractant metrics over bacterial speeds.
 
     ``labels`` optionally selects and orders a subset of the environments in
@@ -120,13 +120,6 @@ def plot_speeds(data_path, labels=None, color=0):
         labels = [labels]
     else:
         labels = list(labels)
-
-    if speeds.ndim != 1 or speeds.size == 0:
-        raise ValueError('speeds_um_per_s must be a non-empty 1D array.')
-    if not np.all(np.isfinite(speeds)):
-        raise ValueError('speeds_um_per_s must contain only finite values.')
-    if len(saved_labels) != len(set(saved_labels)):
-        raise ValueError('Saved environment labels must be unique.')
 
     missing_labels = [label for label in labels if label not in saved_labels]
     if missing_labels:
@@ -171,12 +164,16 @@ def plot_speeds(data_path, labels=None, color=0):
     title = 'Attractant metrics'
     if duration_s is not None:
         title += f', t={duration_s:g} s'
+        if data.get('dur_s_slow') and np.any(speeds <= 5):
+            title += ' for speeds > 5 μm/s'
     fig.suptitle(title)
+
+    xlabel = r'Bacteria speed ($\mu m/s$)' if x_name=='speed' else 'i_st'
 
     for axis in ax.flat:
         axis.legend(loc='upper right', frameon=False, fontsize=10)
         axis.grid(alpha=0.3)
-        axis.set(xlabel=r'Bacteria speed ($\mu m/s$)')
+        axis.set(xlabel=xlabel)
 
     fig.tight_layout()
     return fig
