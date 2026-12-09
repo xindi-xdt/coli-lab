@@ -145,13 +145,6 @@ class LeakyIntegrateFireMotor(Motor):
         i_s[above_th] = True
         self.state[0][above_th] = reset
 
-        # if above_th:
-        #     # Emit a spike, reset.
-        #     i_s = 1
-        #
-        #     self.state[0] = reset
-        # else:
-        #     i_s = 0
         i = np.array([i_m, i_s])
         grad, items = self.grad(i, fetch)
         self.state = self.state + grad * self.dt

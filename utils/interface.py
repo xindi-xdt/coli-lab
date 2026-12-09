@@ -1,18 +1,95 @@
 import numpy as np
 
-from . import optimizer, environment
+from . import optimizer, environment, configs
 from .helper import cart_to_pol, pol_to_cart
 
+
 class Interface:
-    def __init__(self, env: environment.Environment, ):
+    def __init__(self,
+                 env: environment.Environment,
+                 if_cfg: configs.InterfaceConfig,
+                 t_cfg: configs.TimeConfig,
+                 p_cfg: configs.PopulationConfig):
+        self.config = if_cfg
+        self.N = p_cfg.n if p_cfg is not None else 1
         self.env = env
-        self.agent_xy = np.array([np.nan]) # TODO
+        self.unit = t_cfg.unit
+        self.dt = t_cfg.dt
+
+        self.agent_xy = np.array([np.nan])  # TODO
 
     def get_data(self):
         return self.get_s(), self.agent_xy.copy()
 
     def get_s(self):
         return self.env.get_s(self.agent_xy)
+
+    def bound(self):
+        r = self.env.r
+        a_r, a_theta = cart_to_pol(self.agent_xy)
+        a_r_clipped = np.clip(a_r, 0, r)
+
+        self.agent_xy = pol_to_cart(np.array([a_r_clipped, a_theta]))
+
+    def _initialize(self):
+        """
+        Initialize the bacteria at (0.7 * r, -3pi/4) of the env. env is a round dish, with r=env
+        rad=0 is east.
+        :return:
+        """
+        r = self.env.r
+        c = np.zeros((2, self.N))
+        hd = np.zeros(self.N, )
+
+        k_out = 0.7
+
+        if not self.config.random_c0:
+            c[0] = k_out * r
+            c[1] = -np.pi * 3 / 4
+            return pol_to_cart(c), hd
+        else:
+            r_random = np.random.uniform(-r, r, (self.N,))
+            theta_random = np.random.uniform(-np.pi, np.pi, (self.N,))
+            c[0] = r_random
+            c[1] = theta_random
+            hd = np.random.uniform(-np.pi, np.pi, (self.N,))
+            return pol_to_cart(c), hd
+
+
+class EnvAifInterface(Interface):
+    def __init__(self, env: environment.Environment, o_cfg, if_cfg, t_cfg, p_cfg=None):
+        super().__init__(env, if_cfg, t_cfg, p_cfg)
+
+        dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
+        self.speed = self.config.speed_um_per_s * dt_seconds
+        # Initialize
+        self.agent_xy, self.agent_hd = self._initialize()  # Agent xy coordinate, agent head orientation (rad)
+
+        self.agent = optimizer.assemble_optimizer(p_cfg, o_cfg, None, t_cfg)
+
+        self.tumble_memory = np.zeros((self.N,), dtype=bool)
+        self.rng = np.random.default_rng(seed=0)
+
+    def step(self):
+        self.agent.step(-(self.get_s() - 0.5) * 2)
+        agent_cw = self.agent.get_cw()
+
+        head_dir = self.agent_hd[~agent_cw]
+        self.agent_xy[0][~agent_cw] += np.cos(head_dir) * self.speed
+        self.agent_xy[1][~agent_cw] += np.sin(head_dir) * self.speed
+
+        self.bound()
+        cw_start = agent_cw * (~self.tumble_memory)
+        n_start = cw_start.sum()
+
+        hd = self.rng.uniform(-np.pi, np.pi, size=n_start)
+        self.agent_hd[cw_start] += hd
+
+        self.agent_hd[cw_start] %= 2 * np.pi
+        self.tumble_memory = agent_cw.copy()
+        s = self.get_s()
+
+        return s, self.agent_xy.copy()
 
 
 class EnvBacInterface(Interface):
@@ -21,15 +98,7 @@ class EnvBacInterface(Interface):
         Default: angle_increment = 20 rad/s, speed = 25 um/s
 
         """
-        super().__init__(env)
-        self.config = if_cfg
-
-        self.N = p_cfg.n if p_cfg is not None else 1
-        self.env = env
-
-        self.unit = t_cfg.unit
-        self.dt = t_cfg.dt
-
+        super().__init__(env, if_cfg, t_cfg, p_cfg)
 
         rad = self.config.angle_rad_per_s
         speed = self.config.speed_um_per_s
@@ -49,14 +118,8 @@ class EnvBacInterface(Interface):
         b._initialize(s0)
         self.agent = b
 
-
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
         self.rng = np.random.default_rng(seed=0)
-        # self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
-
-    #
-    # def get_s(self):
-    #     return self.env.get_s(self.agent_xy)
 
     def step(self):
         """
@@ -114,39 +177,6 @@ class EnvBacInterface(Interface):
 
         return s, self.agent_xy.copy()
 
-    def bound(self):
-        r = self.env.r
-        a_r, a_theta = cart_to_pol(self.agent_xy)
-        a_r_clipped = np.clip(a_r, 0, r)
-
-        self.agent_xy = pol_to_cart(np.array([a_r_clipped, a_theta]))
-
-    def _initialize(self):
-        """
-        Initialize the bacteria at (0.7 * r, -3pi/4) of the env. env is a round dish, with r=env
-        rad=0 is east.
-        :return:
-        """
-        r = self.env.r
-        c = np.zeros((2, self.N))
-        hd = np.zeros(self.N, )
-
-        k_out = 0.7
-
-        if not self.config.random_c0:
-            c[0] = k_out * r
-            c[1] = -np.pi * 3 / 4
-            return pol_to_cart(c), hd
-        else:
-            # r_random = np.random.uniform(r * k_out, r, (self.N,))
-            # r_random = r_random * np.random.choice([-1, 1]) # Don't remove - ring structure
-            r_random = np.random.uniform(-r, r, (self.N,))
-            theta_random = np.random.uniform(-np.pi, np.pi, (self.N,))
-            c[0] = r_random
-            c[1] = theta_random
-            hd = np.random.uniform(-np.pi, np.pi, (self.N,))
-            return pol_to_cart(c), hd
-
 
 class EnvGdInterface(Interface):
     def __init__(self, env: environment.Environment, o_cfg, if_cfg, t_cfg, p_cfg=None):
@@ -158,14 +188,7 @@ class EnvGdInterface(Interface):
         :param t_cfg:
         :param p_cfg:
         """
-        super().__init__(env)
-        self.config = if_cfg
-
-        self.N = p_cfg.n if p_cfg is not None else 1
-        self.env = env
-
-        self.unit = t_cfg.unit
-        self.dt = t_cfg.dt
+        super().__init__(env, if_cfg, t_cfg, p_cfg)
 
         self.agent_xy = self._initialize()  # Agent xy coordinate, agent head direction (rad)
 
@@ -177,12 +200,6 @@ class EnvGdInterface(Interface):
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
         self.rng = np.random.default_rng()
         self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
-
-    # def get_s(self):
-    #     return self.env.get_s(self.agent_xy)
-
-    # def get_data(self):
-    #     return self.get_s(), self.agent_xy.copy()
 
     def step(self):
         """
@@ -205,13 +222,6 @@ class EnvGdInterface(Interface):
         self.bound()
 
         return self.get_data()
-
-    def bound(self):
-        r = self.env.r
-        a_r, a_theta = cart_to_pol(self.agent_xy)
-        a_r_clipped = np.clip(a_r, 0, r)
-
-        self.agent_xy = pol_to_cart(np.array([a_r_clipped, a_theta]))
 
     def _initialize(self):
         """

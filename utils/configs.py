@@ -70,6 +70,8 @@ class AdaptiveIntegrateFire(OptimizerConfig):
     k: float = 0.164832720
     I_b: float = 1.334271451
     f_target: float = 2.0
+    v_thresh: float = 1
+    v_reset: float = 0
 
 @dataclass(kw_only=True)
 class BacteriaConfig(OptimizerConfig):

@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 import numpy as np
 
 if __package__:
@@ -27,44 +25,74 @@ def build_motor(m_config, t_config, i0, N=1):
     else:
         return motor.assemble_motor(m_config, t_config, i0, N)
 
-def assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg):
-    if isinstance(b_cfg, configs.BacteriaConfig):
-        return Bacteria(p_cfg, b_cfg, m_cfg, t_cfg)
-    elif isinstance(b_cfg, configs.GradientDescent):
-        return GradientDescent(p_cfg, b_cfg, t_cfg)
+def assemble_optimizer(p_cfg, o_cfg, m_cfg, t_cfg):
+    if isinstance(o_cfg, configs.BacteriaConfig):
+        return Bacteria(p_cfg, o_cfg, m_cfg, t_cfg)
+    elif isinstance(o_cfg, configs.GradientDescent):
+        return GradientDescent(p_cfg, o_cfg, t_cfg)
+    elif isinstance(o_cfg, configs.AdaptiveIntegrateFire):
+        return AdaptiveIntegrateFire(p_cfg, o_cfg, t_cfg)
     raise NotImplementedError
 
 class Optimizer:
     def __init__(self):
         pass
 
+    def step(self, s):
+        raise NotImplementedError
+
+    def grad(self, s):
+        raise NotImplementedError
+
 class AdaptiveIntegrateFire(Optimizer):
-    def __init__(self, p_cfg: configs.PopulationConfig, o_cfg: configs.AdaptiveIntegrateFire):
+    def __init__(self, p_cfg: configs.PopulationConfig, o_cfg: configs.AdaptiveIntegrateFire, t_cfg: configs.TimeConfig):
         """
         State: (2, N): V, w
         :param p_cfg:
         :param o_cfg:
         """
         super().__init__()
+        self.o_cfg = o_cfg
+
         self.N = p_cfg.n
+        self.dt = t_cfg.dt / 1000 if t_cfg.unit == 'ms' else t_cfg.dt
+
         self.state = np.zeros((2, self.N), dtype=np.float64)
+        self.spiked = np.zeros(self.N, dtype=bool)
 
     def _initialize(self):
-        pass
+        self.state[0] = 0
+        self.state[1] = 0.3
 
     def step(self, s):
-        pass
+        b = self.o_cfg.b
+
+        grad = self.grad(s)
+        self.state += self.dt * grad
+
+        # Keep the spike visible to the interface after resetting voltage.
+        self.spiked = self.state[0] >= self.o_cfg.v_thresh
+        self.state[0][self.spiked] = self.o_cfg.v_reset
+        self.state[1][self.spiked] += b
 
     def grad(self, s):
+        I_b = self.o_cfg.I_b
+        k = self.o_cfg.k
+        tau_m = self.o_cfg.tau_m
+        b = self.o_cfg.b
+        f_target = self.o_cfg.f_target
 
         V = self.state[0]
         w = self.state[1]
         dV = (-V + I_b + k * s - w) / tau_m
-        dw = -b * f_target
+        # dw = np.zeros_like(dV)
+        # dw += -b * f_target
+        dw = -b * f_target * w
 
         return np.array([dV, dw], dtype=np.float64)
 
     def get_cw(self):
+        return self.spiked.copy()
 
 
 class Bacterium:
@@ -74,16 +102,18 @@ class Bacterium:
     Conventional parameters from Alon (2019): c=1, n=6
     """
 
-    def __init__(self, b_config, m_config, t_config):
+    def __init__(self, b_cfg, m_cfg, t_cfg):
 
-        self.m_config = m_config
-        self.t_config = t_config
+        self.m_cfg = m_cfg
+        self.t_cfg = t_cfg
+        self.b_cfg = b_cfg
 
-        self.dt = t_config.dt
-        self.unit = t_config.unit
-        self.i_st = b_config.i_st
-        self.c = b_config.c
-        self.n = b_config.n
+        self.dt = t_cfg.dt
+        self.unit = t_cfg.unit
+
+        self.i_st = b_cfg.i_st
+        self.c = b_cfg.c
+        self.n = b_cfg.n
         # self.s0 = b_config.s0
 
         # Placeholder
@@ -105,7 +135,7 @@ class Bacterium:
         self.state = s0 * (i_st / (1 - i_st)) ** (1 / n)
 
         self.update_i(s0)  # Must go after self.state[0]
-        self.motor = build_motor(self.m_config, self.t_config, i0=self.get_i())
+        self.motor = build_motor(self.m_cfg, self.t_cfg, i0=self.get_i())
 
         return None
 
@@ -122,7 +152,6 @@ class Bacterium:
 
         if isinstance(self.motor, motor.Motor):
             i = self.get_i()
-
             self.motor.step(i)
 
         return None
@@ -165,7 +194,6 @@ class Bacterium:
 
 
 
-
 class Bacteria:
     """
     state (n,): K
@@ -183,20 +211,21 @@ class Bacteria:
         self.n_pop = p_cfg.n
         self.m_cfg = m_cfg
         self.t_cfg = t_cfg
+        self.b_cfg = b_cfg
 
         self.dt = t_cfg.dt
         self.unit = t_cfg.unit
-        self.i_st = b_cfg.i_st
-        self.c = b_cfg.c
-        self.n = b_cfg.n
+        # self.i_st = b_cfg.i_st
+        # self.c = b_cfg.c
+        # self.n = b_cfg.n
 
         # Placeholder
         self.i = None
         self.state = np.full(self.n_pop, np.nan, dtype=np.float64)
 
     def _initialize(self, s0: np.ndarray):
-        i_st = self.i_st
-        n = self.n
+        i_st = self.b_cfg.i_st
+        n = self.b_cfg.n
         if not range_normalized(s0) or not range_normalized(i_st):
             raise ValueError('s0 and a_st must lie in [0, 1]')
         if not s0.shape==self.state.shape:
@@ -227,9 +256,9 @@ class Bacteria:
         return None
 
     def grad(self, s):
-        c = self.c
+        c = self.b_cfg.c
         k = self.state.copy()
-        i_st = self.i_st
+        i_st = self.b_cfg.i_st
         i = self.i
         # Update dK
         dk = c * k * (i_st - i)
@@ -247,10 +276,9 @@ class Bacteria:
     def get_m(self) -> np.ndarray:
         return self.motors.get_v()
 
-
     def update_i(self, s):
         k = self.state.copy()
-        n = self.n
+        n = self.b_cfg.n
         self.i = (1 + (s / k) ** n) ** (-1)
         return None
 
@@ -277,104 +305,6 @@ class GradientDescent:
         d_xy = grad * self.lr * self.dt
 
         return d_xy
-    # def __init__(
-    #     self,
-    #     initial_state,
-    #     lr: float,
-    #     *,
-    #     difference_step: float = 1e-6,
-    #     project: Callable[[np.ndarray], np.ndarray] | None = None,
-    # ):
-    #     self.state = np.asarray(initial_state, dtype=np.float64).copy()
-    #     self.lr = float(lr)
-    #     self.difference_step = float(difference_step)
-    #     self.project = project
-    #     self.last_gradient = np.zeros_like(self.state)
-    #
-    #     if self.state.size == 0 or not np.all(np.isfinite(self.state)):
-    #         raise ValueError('initial_state must contain finite values')
-    #     if not np.isfinite(self.lr) or self.lr <= 0:
-    #         raise ValueError('lr must be positive and finite')
-    #     if not np.isfinite(self.difference_step) or self.difference_step <= 0:
-    #         raise ValueError('difference_step must be positive and finite')
-
-    # def step(
-    #     self,
-    #     loss: Callable[[np.ndarray], float] | None = None,
-    #     *,
-    #     gradient: Callable[[np.ndarray], np.ndarray] | None = None,
-    # ) -> np.ndarray:
-    #     """Take one step using a loss or its analytical gradient."""
-    #     if gradient is None:
-    #         if loss is None:
-    #             raise ValueError('loss or gradient must be provided')
-    #         grad = self.grad(loss)
-    #     else:
-    #         grad = self._validate_gradient(gradient(self.state.copy()))
-    #
-    #     updated_state = self.state - self.lr * grad
-    #     if self.project is not None:
-    #         updated_state = np.asarray(
-    #             self.project(updated_state.copy()),
-    #             dtype=np.float64,
-    #         )
-    #         if updated_state.shape != self.state.shape:
-    #             raise ValueError(
-    #                 'project output must have the same shape as state: '
-    #                 f'expected {self.state.shape}, got {updated_state.shape}'
-    #             )
-    #
-    #     if not np.all(np.isfinite(updated_state)):
-    #         raise ValueError('updated state must contain finite values')
-    #
-    #     self.last_gradient = grad.copy()
-    #     self.state = updated_state
-    #     return self.get_state()
-    #
-    # def grad(self, loss: Callable[[np.ndarray], float]) -> np.ndarray:
-    #     """Estimate the loss gradient using central finite differences."""
-    #     gradient = np.zeros_like(self.state)
-    #     step = self.difference_step
-    #
-    #     for index in np.ndindex(self.state.shape):
-    #         state_before = self.state.copy()
-    #         state_after = self.state.copy()
-    #         state_before[index] -= step
-    #         state_after[index] += step
-    #
-    #         value_before = self._loss_value(loss, state_before)
-    #         value_after = self._loss_value(loss, state_after)
-    #         gradient[index] = (value_after - value_before) / (2 * step)
-    #
-    #     return gradient
-    #
-    # def get_state(self) -> np.ndarray:
-    #     return self.state.copy()
-    #
-    # def _validate_gradient(self, gradient) -> np.ndarray:
-    #     gradient = np.asarray(gradient, dtype=np.float64)
-    #     if gradient.shape != self.state.shape:
-    #         raise ValueError(
-    #             'gradient output must have the same shape as state: '
-    #             f'expected {self.state.shape}, got {gradient.shape}'
-    #         )
-    #     if not np.all(np.isfinite(gradient)):
-    #         raise ValueError('gradient output must contain finite values')
-    #     return gradient
-    #
-    # @staticmethod
-    # def _loss_value(
-    #     loss: Callable[[np.ndarray], float],
-    #     state: np.ndarray,
-    # ) -> float:
-    #     value = np.asarray(loss(state), dtype=np.float64)
-    #     if value.size != 1:
-    #         raise ValueError('loss must return one scalar value')
-    #
-    #     scalar_value = float(value.reshape(-1)[0])
-    #     if not np.isfinite(scalar_value):
-    #         raise ValueError('loss must return a finite value')
-    #     return scalar_value
 
 
 class Nesterov(GradientDescent):

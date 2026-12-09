@@ -9,7 +9,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs
+    from utils import analyses, configs, graphics
 
 # 5/11/26 T meeting configs
 path_artifacts = Path(__file__).resolve().parent / 'artifacts'
@@ -36,7 +36,7 @@ def demo_phase():
     for ic in [0.5, 1]:
         motor_config = fn_motor_config
         time_config = configs.TimeConfig(t=20, dt=0.001, unit='s')
-        fig = analyses.plot_phase_diagram(motor_config, time_config, input_current=ic)
+        fig = graphics.plot_phase_diagram(motor_config, time_config, input_current=ic)
         save_figure(fig, f'phase_ic={ic:g}')
 
 
@@ -48,7 +48,7 @@ def demo_freq_input_fn():
                                     noise_type='color')  # TODO: noise_sd=0.1 to 0.2
     # 2. White noise
     # input_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0.005, noise_type='white')
-    fig0, fig1, fig2, fig3 = analyses.frequency_input_curve(motor_config, time_config, input_cfg)
+    fig0, fig1, fig2, fig3 = graphics.plot_frequency_input_curve(motor_config, time_config, input_cfg)
     figures = {
         'voltage': fig0,
         'motor_output': fig1,
@@ -66,7 +66,7 @@ def demo_freq_input_flif():
     i_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0, noise_type=None)  # TODO: noise_sd=0.1 to 0.2
     # White noise
     # input_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0.005, noise_type='white')
-    fig0, fig1, fig2, fig3 = analyses.frequency_input_curve(m_cfg, t_cfg, i_cfg)
+    fig0, fig1, fig2, fig3 = graphics.plot_frequency_input_curve(m_cfg, t_cfg, i_cfg)
     figures = {
         'voltage': fig0,
         'motor_output': fig1,

@@ -20,6 +20,7 @@ else:
 plot_path = Path(__file__).resolve().parent / 'artifacts/'
 data_path = Path(__file__).resolve().parent / 'data/'
 
+P_CFG = configs.PopulationConfig(n=100)
 
 
 FN_MOTOR_CONFIG = configs.FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=3, k=12,
@@ -42,6 +43,8 @@ GD_IF_CONFIG = configs.GdInterfaceConfig(random_c0=True)
 
 GD_OPTIMIZER_CONFIG = configs.GradientDescent(lr=1000, d_step=1e-3)
 
+R_CFG = configs.RecordConfig(metric=None)
+
 def f0(m_cfg, e_cfg, t_cfg, v):
     """Bacteria optimizer/ Pop chemotaxis"""
     p_cfg = configs.PopulationConfig(n=100)
@@ -58,7 +61,7 @@ def f0(m_cfg, e_cfg, t_cfg, v):
         if_cfg,
         r_cfg
     )
-    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data, colorscheme=1)
+    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
     fig.show()
     fig_env.show()
     # Plot the first 60 s
@@ -178,8 +181,21 @@ def f3():
     f0(FN_MOTOR_CONFIG, SIG_ENV_CONFIG, TIME_CONFIG, v=5)
     # f0(FN_MOTOR_CONFIG, SIG_ENV_CONFIG, TIME_CONFIG, v=5)
 
+
 def f4():
-    pass
+    """
+    Chemotaxis on AIF neuron
+    :return:
+    """
+    t_cfg = configs.TimeConfig(t=100, dt=0.001, unit='s')
+    if_cfg = configs.InterfaceConfig(random_c0=False, speed_um_per_s=10, angle_rad_per_s=20, random_hd_sign=True)
+
+    n_cfg = configs.AdaptiveIntegrateFire()
+    time, env, data = experiments.run_opt(n_cfg, None, GS_ENV_CONFIG, t_cfg, if_cfg)
+    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
+
+    fig.show()
+    fig_env.show()
 
 
 if __name__ == '__main__':
@@ -187,6 +203,6 @@ if __name__ == '__main__':
     # plot_sample()
     # f1()
     # f2()
-    f3()
+    f4()
 
 

@@ -343,8 +343,44 @@ def run_bacteria(b_cfg, m_cfg, t_cfg, i_cfg):
     return arr_input, k_data, i_data, m_data
 
 
+def run_opt(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+    """Run optimization, dispatch for specific optimizers."""
+    # Recognize optimizer
+    assert isinstance(o_cfg, configs.OptimizerConfig)
+    if isinstance(o_cfg, configs.AdaptiveIntegrateFire):
+        return run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg)
+    elif isinstance(o_cfg, configs.BacteriaConfig):
+        return run_chemotaxis(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg)
+    elif isinstance(o_cfg, configs.GradientDescent):
+        pass
+    return None
+
+
+def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg):
+    """Optimizer is an AIF neuron"""
+    steps, time = helper.get_timestep(t_cfg)
+    e = environment.build_env(e_cfg)
+
+    p_cfg = configs.PopulationConfig(n=1)
+
+    sim = interface.EnvAifInterface(env=e, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+
+    cw_data = np.zeros((steps, 1), dtype=bool)
+    c_data = np.zeros((steps, 2, 1))
+    s_data = np.zeros((steps, 1), dtype=np.float64)
+
+    s_data[0], c_data[0] = sim.get_data()
+    cw_data[0] = sim.agent.get_cw()
+    for i in range(1, steps):
+        s_data[i], c_data[i] = sim.step() # TODO: record first, then step?
+        cw_data[i] = sim.agent.get_cw()
+
+    data = {'cw': cw_data, 'c': c_data, 's': s_data}
+    return time, e, data
+
+
 def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
-    """Run one bacterium and return the environment and recorded signals."""
+    """Run one bacterium and return the environment and recorded signals. """
     steps, time = helper.get_timestep(t_cfg)
     e = environment.build_env(e_cfg)
 
@@ -360,12 +396,12 @@ def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     c_data = np.zeros((steps, 2, 1))
     cw_data = np.zeros((steps, 1), dtype=bool)
 
-    for step in range(steps):
-        s_data[step], c_data[step] = simulation.step()
-        k_data[step] = simulation.agent.get_k()
-        i_data[step] = simulation.agent.get_i()
-        m_data[step] = simulation.agent.get_m()
-        cw_data[step] = simulation.agent.get_cw()
+    for i in range(steps):
+        s_data[i], c_data[i] = simulation.step()
+        k_data[i] = simulation.agent.get_k()
+        i_data[i] = simulation.agent.get_i()
+        m_data[i] = simulation.agent.get_m()
+        cw_data[i] = simulation.agent.get_cw()
 
     return time, e, s_data, m_data, c_data, cw_data, k_data, i_data
 
@@ -389,10 +425,12 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     env = environment.build_env(e_cfg)
     N = p_cfg.n
     if isinstance(if_cfg, configs.InterfaceConfig):
-        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
+                                               p_cfg=p_cfg)
     elif isinstance(if_cfg, configs.GdInterfaceConfig):
         simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
-    else: raise NotImplementedError
+    else:
+        raise NotImplementedError
 
     s_data = None
     rec_type = r_cfg.metric
@@ -433,9 +471,9 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
             for i in range(1, steps):
                 s_i, _ = simulation.step()
                 s_data[i] = np.mean(s_i)
-        else: raise NotImplementedError
+        else:
+            raise NotImplementedError
 
     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
 
     return time, env, data
-

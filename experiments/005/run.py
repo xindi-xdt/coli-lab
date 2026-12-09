@@ -50,7 +50,7 @@ def f1(m_cfg, e_cfg, t_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data, colorscheme=1)
+    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data, colorscheme=1)
     fig.show()
     fig_env.show()
 
@@ -73,7 +73,7 @@ def f2():
         if_cfg
     )
 
-    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data, colorscheme=1)
+    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data, colorscheme=1)
     fig.show()
     fig_env.show()
 

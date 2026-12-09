@@ -5,7 +5,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import pyplot as plt
 
-from utils import configs, helper
+from utils import configs, helper, motor
+from utils.helper import get_tumble_count
+
 if __package__:
     from . import configs, helper
 else:
@@ -251,3 +253,277 @@ def plot_env(env, ax_env, c_data=None, time=None):
 
 def rec_pop_chemotaxis(time, env, data):
     return None
+
+
+def plot_phase_diagram(m_cfg: configs.MotorConfig, t_cfg=None, input_current=1.0):
+    """Plot the FHN phase plane and stable orbit at a constant input."""
+    # if m_cfg is None:
+    #     m_cfg = fn_motor_config
+    if t_cfg is None:
+        t_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
+    if t_cfg.unit != 's':
+        raise NotImplementedError('phase_diagram expects time in seconds.')
+
+    steps, _ = helper.get_timestep(t_cfg)
+    trajectory = np.zeros((steps, 2))
+    m = motor.assemble_motor(m_cfg, t_cfg, input_current)
+    for step in range(steps):
+        trajectory[step] = m.state
+        m.step(input_current)
+
+    # Isolate the final complete cycle after the initial transient.
+    tail = trajectory[steps // 2:]
+    upward_crossings = np.flatnonzero(
+        (tail[:-1, 0] < 0) & (tail[1:, 0] >= 0)
+    ) + 1
+    if upward_crossings.size >= 2:
+        orbit = tail[upward_crossings[-2]:upward_crossings[-1] + 1]
+    else:
+        orbit = tail
+
+    v_axis = np.linspace(-1.5, 1.5, 600)
+    v_nullcline = -v_axis ** 3 + v_axis + input_current
+    w_nullcline = (
+            m_cfg.w0
+            + m_cfg.m / (1 + np.exp(-m_cfg.k * v_axis))
+    )
+
+    v_grid, w_grid = np.meshgrid(
+        np.linspace(-1.5, 1.5, 25),
+        np.linspace(-1.0, 3.1, 25),
+    )
+    sigmoid = 1 / (1 + np.exp(-m_cfg.k * v_grid))
+    dv = (-v_grid ** 3 + v_grid - w_grid + input_current) / m_cfg.tau_v
+    dw = (m_cfg.m * sigmoid - w_grid + m_cfg.w0) / m_cfg.tau_w
+
+    speed = np.hypot(dv, dw)
+    dv = np.divide(dv, speed, out=np.zeros_like(dv), where=speed > 0)
+    dw = np.divide(dw, speed, out=np.zeros_like(dw), where=speed > 0)
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    ax.quiver(
+        v_grid, w_grid, dv, dw, color='0.75', alpha=0.8,
+        angles='xy', pivot='mid', width=0.0025,
+    )
+    ax.plot(v_axis, v_nullcline, label='dv/dt = 0')
+    ax.plot(v_axis, w_nullcline, label='dw/dt = 0')
+    ax.plot(orbit[:, 0], orbit[:, 1], color='black', label='stable orbit')
+
+    phase_indices = np.linspace(0, len(orbit) - 1, 20, endpoint=False, dtype=int)
+    ax.scatter(
+        orbit[phase_indices, 0], orbit[phase_indices, 1],
+        s=22, color='tab:red', zorder=3, label='uniform-phase samples',
+    )
+
+    v_min, v_max = orbit[:, 0].min(), orbit[:, 0].max()
+    w_min, w_max = orbit[:, 1].min(), orbit[:, 1].max()
+    ax.plot(
+        [v_min, v_max, v_max, v_min, v_min],
+        [w_min, w_min, w_max, w_max, w_min],
+        linestyle='--', color='tab:purple', alpha=0.8,
+        label='orbit bounding box',
+    )
+    ax.set(
+        xlabel='v', ylabel='w',
+        title=f'FitzHugh-Nagumo phase plane at input={input_current:g}',
+        xlim=(-1.5, 1.5), ylim=(-1.0, 3.1),
+    )
+    ax.grid(alpha=0.2)
+    ax.legend()
+    fig.tight_layout()
+
+    return fig
+
+
+def plot_pop_chemotaxis(time, env, data):
+    fig, ax = plt.subplots(3, 1, sharex=True, figsize=(10, 6))
+
+    s_mean = _plot_s(time, data['s'], ax[0])
+    _plot_autocorr(time, s_mean, ax[1])
+    _plot_cw(time, data['cw'], ax[2])
+
+    fig.suptitle(f'Population chemotaxis (n={data["s"].shape[1]})')
+    fig.tight_layout()
+
+    fig_env, ax_env = plt.subplots(figsize=(6, 5))
+    plot_env(env, ax_env, data['c'], time=time)
+    fig_env.tight_layout()
+
+    return fig, fig_env
+
+
+# def plot_frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
+#     """
+#     Frequency input curve.
+#     Gives a step input of magnitude 0 to 1, increment = 0.1.
+#     Input injects to motor. dt obtained from time_config. Output is motor.state[0], measure its oscillation frequency.
+#
+#     We'll do something funny: have config but only use its noise_sd and noise_type.
+#
+#     :return: Two figures:
+#     1. Output over time, at input=[0.1, 0.5, 1]. Three curves.
+#     2. Output oscillation frequency over input. One curve.
+#     """
+#     t = t_cfg.t
+#     unit = t_cfg.unit
+#
+#     steps, time = helper.get_timestep(t_cfg)
+#
+#     amp_start = 0
+#     amp_stop = 1
+#     amp_itv = 0.1
+#     amp_steps = int((amp_stop - amp_start) / amp_itv + 1)
+#     amps = np.linspace(amp_start, amp_stop, amp_steps)
+#
+#     m_data = np.zeros((amp_steps, steps))
+#     cw_data = np.zeros((amp_steps, steps))
+#     ms_data = np.zeros((amp_steps, steps))
+#
+#     for i in range(amp_steps):
+#         noise_sd = noise_i_cfg.noise_sd
+#         noise_type = noise_i_cfg.noise_type
+#         input_config = configs.InputConfig(start=0, base=0, amp=amps[i], noise_sd=noise_sd,
+#                                            noise_type=noise_type)  # TODO: fails for amp=[1,2]
+#         m_data[i], cw_data[i], ms_data[i] = run_motor(m_cfg, input_config, t_cfg)
+#
+#     # Plot a representative subset of the traces.
+#     # 1. Plot m(t)
+#     plot_indices = (0, 2, 5, 10)
+#     fig0, ax0 = plt.subplots(
+#         len(plot_indices), 1, sharex=True, figsize=(8, 6)
+#     )
+#     for ax, idx in zip(ax0, plot_indices):
+#         ax.plot(time, m_data[idx])
+#         ax.plot(time, ms_data[idx])
+#         ax.set(
+#             ylabel=r'$V_{m}$',
+#             title=f'input={amps[idx]:g}',
+#         )
+#         ax.grid(alpha=0.3)
+#     ax0[-1].set_xlabel(f'time ({unit})')
+#     fig0.suptitle('Membrane voltage over time')
+#     fig0.tight_layout()
+#
+#     # 2. Plot cw/ccw(t)
+#     fig1, ax1 = plt.subplots(
+#         len(plot_indices), 1, sharex=True, figsize=(8, 6)
+#     )
+#     for ax, idx in zip(ax1, plot_indices):
+#         # cw_data = helper.get_cw_data(m_data[idx], m_cfg)
+#         ax.plot(time, cw_data[idx])
+#         ax.set_yticks([0, 1], labels=['Run', 'Tumble'])
+#         ax.set(
+#             title=f'input={amps[idx]:g}',
+#         )
+#         ax.grid(alpha=0.3)
+#
+#     ax1[-1].set_xlabel(f'time ({unit})')
+#     fig1.suptitle('Motor output over time')
+#     fig1.tight_layout()
+#
+#     # 3. Plot Frequency = count / time
+#     freq = np.zeros(amp_steps)
+#     for i in range(amp_steps):
+#         freq[i] = get_tumble_count(cw_data[i])
+#     t_sec = None
+#     if unit == 's':
+#         t_sec = t
+#     elif unit == 'ms':
+#         t_sec = t / 1000
+#     freq = freq / t_sec
+#
+#     fig2, ax2 = plt.subplots()
+#     ax2.plot(amps, freq, marker='o')
+#     ax2.set(
+#         xlabel='input',
+#         ylabel='Hz',
+#         title='Tumble frequency',
+#     )
+#     # ax2.set_xticks(input_ticks)
+#     ax2.grid(alpha=0.3)
+#     fig2.tight_layout()
+#
+#     cw_bias = helper.get_cw_bias(cw_data, over='t')
+#
+#     fig3, ax3 = plt.subplots()
+#     ax3.plot(amps, cw_bias, marker='o')
+#     ax3.set(
+#         xlabel='input',
+#         ylabel='P(tumble)',
+#         title='Tumble probability',
+#         ylim=(-0.05, 1.05),
+#     )
+#     # ax3.set_xticks(input_ticks2)
+#     ax3.grid(alpha=0.3)
+#     fig3.tight_layout()
+#
+#     return fig0, fig1, fig2, fig3
+
+
+def _plot_s(time, s_data, ax):
+    sample_indices = _one_second_sample_indices(time)
+    s_mean = np.mean(s_data, axis=1)
+    s_sd = np.std(s_data, axis=1)
+
+    sampled_time = time[sample_indices]
+    sampled_mean = s_mean[sample_indices]
+    sampled_sd = s_sd[sample_indices]
+
+    ax.plot(sampled_time, sampled_mean, color='tab:blue', label='Mean S')
+    ax.fill_between(
+        sampled_time,
+        sampled_mean - sampled_sd,
+        sampled_mean + sampled_sd,
+        color='tab:blue',
+        alpha=0.25,
+        label='Mean ± SD',
+    )
+    ax.set(ylabel='S', title='Attractant S(t)')
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+    return s_mean
+
+
+def _plot_autocorr(time, s_mean, ax):
+    """Plot autocorrelation between now and 1s before. If |r| resembles memory/same trend as 1 s ago"""
+    # Assume time is 0, 0.1, 0.2, ... in s.
+    tau = 10  # t_shift
+    w = 20  # time window
+    half_w = int(w / 2)
+
+    r = np.full(s_mean.shape, np.nan)
+
+    for i in range(half_w + tau, s_mean.shape[0] - half_w):
+        X = s_mean[i - half_w - tau: i + half_w - tau]
+        Y = s_mean[i - half_w: i + half_w]
+
+        r[i] = corr(X, Y)
+
+    # Plot corr
+    ax.plot(time, r)
+    ax.set(ylabel='R', title='Autocorrelation R(t)')
+    ax.grid(alpha=0.3)
+    ax.legend()
+
+
+def _plot_cw(time, cw_data, ax):
+    if cw_data.shape[1] == 1:
+        ax.step(time, cw_data[:, 0], where='post', color='tab:orange')
+    else:
+        sample_indices = _one_second_sample_indices(time)
+        tumble_probability = np.mean(cw_data, axis=1)
+        ax.plot(time[sample_indices], tumble_probability[sample_indices], color='tab:orange')
+    ax.set(
+        xlabel='time (s)',
+        ylabel='P(tumble)',
+        title='Tumble probability P(tumble, t)',
+        ylim=(-0.05, 1.05),
+    )
+    ax.grid(alpha=0.3)
+
+
+def corr(X, Y):
+    if np.ptp(X) == 0 or np.ptp(Y) == 0:
+        return np.nan
+    return np.corrcoef(X, Y)[0, 1]

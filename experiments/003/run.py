@@ -101,7 +101,7 @@ def tune_motor(m_cfg):
     t_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
     i_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0.01,
                                 noise_type=None)
-    fig0, fig1, fig2, fig3 = analyses.frequency_input_curve(m_cfg, t_cfg, i_cfg)
+    fig0, fig1, fig2, fig3 = graphics.plot_frequency_input_curve(m_cfg, t_cfg, i_cfg)
     figures = {
         'voltage': fig0,
         'motor_output': fig1,
@@ -122,7 +122,7 @@ def tune_motor(m_cfg):
 
 
 def f1():
-    fig = analyses.plot_phase_diagram(FN_MOTOR_CONFIG, TIME_CONFIG, 0.4)
+    fig = graphics.plot_phase_diagram(FN_MOTOR_CONFIG, TIME_CONFIG, 0.4)
     fig.show()
 
 
@@ -204,7 +204,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = analyses.plot_pop_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
     fig.show()
     fig_env.show()
 
