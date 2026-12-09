@@ -34,10 +34,37 @@ def assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg):
         return GradientDescent(p_cfg, b_cfg, t_cfg)
     raise NotImplementedError
 
+class Optimizer:
+    def __init__(self):
+        pass
 
+class AdaptiveIntegrateFire(Optimizer):
+    def __init__(self, p_cfg: configs.PopulationConfig, o_cfg: configs.AdaptiveIntegrateFire):
+        """
+        State: (2, N): V, w
+        :param p_cfg:
+        :param o_cfg:
+        """
+        super().__init__()
+        self.N = p_cfg.n
+        self.state = np.zeros((2, self.N), dtype=np.float64)
 
-# def assemble_bacteria(b_config, m_config, t_config):
-#     return Bacteria(b_config, m_config, t_config)
+    def _initialize(self):
+        pass
+
+    def step(self, s):
+        pass
+
+    def grad(self, s):
+
+        V = self.state[0]
+        w = self.state[1]
+        dV = (-V + I_b + k * s - w) / tau_m
+        dw = -b * f_target
+
+        return np.array([dV, dw], dtype=np.float64)
+
+    def get_cw(self):
 
 
 class Bacterium:

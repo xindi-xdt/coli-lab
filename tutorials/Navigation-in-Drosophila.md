@@ -1,6 +1,4 @@
-4/12/2026
-
-_Drosophila_ navigation
+4/12/2026 _Drosophila_ navigation
 
 Why?
 

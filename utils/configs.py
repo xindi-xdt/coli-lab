@@ -51,21 +51,25 @@ class LeakyIntegrateFire(MotorConfig):
     vs_threshold: float = 0.05
     # i_syn: float= 0
 
-@dataclass(kw_only=True)
-class AdaptiveIntegrateFire(MotorConfig):
-    pass
 
 @dataclass(kw_only=True)
 class TimeConfig:
     t: float = 10
     dt: float = 0.001
     unit: str = "s"
-    dt_record: float=0.1
+    dt_record: float=0.001
 
 @dataclass(kw_only=True)
 class OptimizerConfig:
     pass
 
+@dataclass(kw_only=True)
+class AdaptiveIntegrateFire(OptimizerConfig):
+    tau_m: float = 0.2
+    b: float = 0.08
+    k: float = 0.164832720
+    I_b: float = 1.334271451
+    f_target: float = 2.0
 
 @dataclass(kw_only=True)
 class BacteriaConfig(OptimizerConfig):
@@ -150,6 +154,11 @@ class GdInterfaceConfig:
     # angle_rad_per_s: float
     # random_hd_sign: bool
     # cross_talk: bool = False
+
+@dataclass(kw_only=True)
+class RecordConfig:
+    # rec_dt: float
+    metric: str | None
 
 
 # Try not to use these

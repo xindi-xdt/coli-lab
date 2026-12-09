@@ -85,12 +85,18 @@ class EnvBacInterface(Interface):
         # Find the ones that just started a tumble: now cw, prev ccw
         cw_start = agent_cw * (~self.tumble_memory)
         n_start = cw_start.sum()
-        hd_abs = self.rng.normal(loc=2 * np.pi / 3, scale=np.pi / 6, size=n_start)
-        hd_sign = self.rng.choice([-1, 1], size=n_start)
+        # V2: Angle is normal distribution, mean=120 deg, sd = 30 deg
+        # hd_abs = self.rng.normal(loc=2 * np.pi / 3, scale=np.pi / 6, size=n_start)
+        # hd_sign = self.rng.choice([-1, 1], size=n_start)
 
-        self.agent_hd[cw_start] += hd_abs * hd_sign
+        # V3: Angle is uniform distribution, -180 to 180 deg.
+        hd = self.rng.uniform(-np.pi, np.pi, size=n_start)
+        self.agent_hd[cw_start] += hd
+
+        # self.agent_hd[cw_start] += hd_abs * hd_sign # V2
         self.agent_hd[cw_start] %= 2 * np.pi
 
+        # V1: Angle correlates to tumble duration (not used)
         # if self.config.random_hd_sign:
         #     # Tumble memory
         #     # Find the ones that ended a tumble: now ccw, prev cw

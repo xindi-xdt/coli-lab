@@ -15,6 +15,7 @@ If AGENTS.md section "Repository structure" out of date with project, update and
 
 
 ## Command line terms
+- Run `python3 experiments/new.py` from the repository root to create the next numbered experiment from `experiments/template/`. Pass a number, as in `python3 experiments/new.py 12`, to create `experiments/012/`.
 - "Files in 001" means files in experiments/001/, extrapolate to other numbers.
 - "Debug": 
 
@@ -43,7 +44,11 @@ reusable, and testible manner.
 │   ├── 002/
 │   ├── 003/
 │   ├── 004/
-│   └── 005/
+│   ├── 005/
+│   ├── 006/
+│   ├── new.py  # Create a numbered experiment from the template
+│   └── template/
+├── mkdocs.yml
 ├── pixijs/   # For video generation
 ├── pyproject.toml
 ├── tutorials/  # Tutorial Markdown files
@@ -62,16 +67,17 @@ reusable, and testible manner.
 └── uv.lock
 ```
 
-A single experiment is marked in order 001, 002, and so on. Using 001 as an example, each experiment follows the general
-structure:
+A new experiment uses the next sequential number by default. It starts with the structure in `experiments/template/`.
 
 ```text
 .
-├── 001/
-    ├── run.py # Simulation code, run and store results in ./artifacts
-    ├── report.md # A short report using plots from artifacts/
-    └── artifacts/  # Store figures generated from run.py
+└── 007/
+    ├── run.py      # Simulation code
+    ├── artifacts/  # Generated figures
+    └── data/       # Experiment data
 ```
+
+An experiment can also include `report.md`, a short report using plots from `artifacts/`.
 
 [//]: # (Start with [README.md]&#40;README.md&#41; for the repository overview. This file is a)
 

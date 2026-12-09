@@ -44,8 +44,8 @@ def get_timestep(time_config):
         raise NotImplementedError(f'Unit {unit} is not supported.')
 
 
-    dt_record = time_config.dt_record
-    steps_record = int(t / dt_record + 1)
+    dt_rec = time_config.dt_record
+    steps_record = int(t / dt_rec + 1)
 
     time = np.linspace(0, t, steps_record)
 

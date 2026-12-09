@@ -274,8 +274,6 @@ class Saddle(Circle):
 
         s_norm = 0.5 + 0.5 * (y / r) ** 2 - 0.5 * (x / r) ** 2
 
-        # scale = self.k * self.r
-        # normalized_s = 0.5 + (y ** 2 - x ** 2) / (2 * scale ** 2)
         return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
 
     def get_grad(self, xy: np.ndarray):

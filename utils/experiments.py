@@ -370,7 +370,7 @@ def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     return time, e, s_data, m_data, c_data, cw_data, k_data, i_data
 
 
-def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     """
 
     :param p_cfg:
@@ -379,6 +379,7 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     :param e_cfg:
     :param t_cfg:
     :param if_cfg:
+    :param r_cfg: record config
     :return: time, env, data
     """
     np.random.seed(0)
@@ -393,13 +394,25 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
         simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
     else: raise NotImplementedError
 
-    s_data = np.zeros((steps_rec, N))
+    s_data = None
+    rec_type = r_cfg.metric
+    if rec_type is None:
+        s_data = np.zeros((steps_rec, N))
+    elif rec_type == 'mean':
+        s_data = np.zeros((steps_rec,))
+
+    # s_data = np.zeros((steps_rec, ))
     c_data = np.zeros((steps_rec, 2, N))
     cw_data = np.zeros((steps_rec, N), dtype=bool)
 
     # Initialize i=0
-    s_data[0], c_data[0] = simulation.get_data()
+    if rec_type is None:
+        s_data[0], c_data[0] = simulation.get_data()
+    elif rec_type == 'mean':
+        s_0, _ = simulation.get_data()
+        s_data[0] = np.mean(s_0)
     if isinstance(b_cfg, configs.GradientDescent):
+
         for i in range(1, steps):
             if i % itv_rec == 0:
                 j = int(i // itv_rec)
@@ -408,50 +421,21 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
             else:
                 simulation.step()
     else:
-        for i in range(1, steps):
-            if i % itv_rec == 0:
-                j = int(i // itv_rec)
-                s_data[j], c_data[j] = simulation.step()
-                cw_data[j] = simulation.agent.get_cw()
-            else:
-                simulation.step()
+        if rec_type is None:
+            for i in range(1, steps):
+                if i % itv_rec == 0:
+                    j = int(i // itv_rec)
+                    s_data[j], c_data[j] = simulation.step()
+                    cw_data[j] = simulation.agent.get_cw()
+                else:
+                    simulation.step()
+        elif rec_type == 'mean':
+            for i in range(1, steps):
+                s_i, _ = simulation.step()
+                s_data[i] = np.mean(s_i)
+        else: raise NotImplementedError
 
     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
 
     return time, env, data
 
-
-# def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
-#     """
-#
-#     :param p_cfg:
-#     :param b_cfg:
-#     :param m_cfg:
-#     :param e_cfg:
-#     :param t_cfg:
-#     :param if_cfg:
-#     :return: time, env, data
-#     """
-#     np.random.seed(0)
-#     steps, time = helper.get_timestep(t_cfg)
-#     env = environment.build_env(e_cfg)
-#     N = p_cfg.n
-#     if isinstance(if_cfg, configs.InterfaceConfig):
-#         simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
-#     elif isinstance(if_cfg, configs.GdInterfaceConfig):
-#         simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
-#     else: raise NotImplementedError
-#     s_data = np.zeros((steps, N))
-#     c_data = np.zeros((steps, 2, N))
-#     cw_data = np.zeros((steps, N), dtype=bool)
-#
-#     # Initialize i=0
-#     s_data[0], c_data[0] = simulation.get_data()
-#
-#     for i in range(1, steps):
-#         s_data[i], c_data[i] = simulation.step()
-#         # cw_data[i] = simulation.agent.get_cw()
-#
-#     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
-#
-#     return time, env, data

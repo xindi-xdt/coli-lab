@@ -247,3 +247,7 @@ def plot_env(env, ax_env, c_data=None, time=None):
         aspect='equal',
     )
     ax_env.figure.colorbar(field, ax=ax_env, label='S')
+
+
+def rec_pop_chemotaxis(time, env, data):
+    return None
