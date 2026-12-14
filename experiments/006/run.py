@@ -8,20 +8,19 @@ from pathlib import Path
 import numpy as np
 from matplotlib import pyplot as plt
 
-if __package__:
-    from .. import analyses, configs, helper
-else:
+if not __package__:
     import sys
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs, helper, experiments, graphics
+
+from utils import analysis, configs, experiments, graphics, helper
 
 plot_path = Path(__file__).resolve().parent / 'artifacts/'
 data_path = Path(__file__).resolve().parent / 'data/'
 
 P_CFG = configs.PopulationConfig(n=100)
-
+B_CFG = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
 
 FN_MOTOR_CONFIG = configs.FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=3, k=12,
                                          w0=-0.2, perturb=False)
@@ -32,7 +31,6 @@ QUAD_ENV_CONFIG = configs.Quadratic(r_um=100, s_max=1)
 SIG_ENV_CONFIG = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
 GS_ENV_CONFIG = configs.Gaussian(r_um=100, s_max=1, width=0.3)
 SAD_ENV_CONFIG = configs.Saddle(r_um=100, s_max=1, k=0.5)
-
 HP_ENV_CONFIG = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)
 
 TIME_CONFIG = configs.TimeConfig(t=200, dt=0.001, unit='s')
@@ -43,16 +41,17 @@ GD_IF_CONFIG = configs.GdInterfaceConfig(random_c0=True)
 
 GD_OPTIMIZER_CONFIG = configs.GradientDescent(lr=1000, d_step=1e-3)
 
-R_CFG = configs.RecordConfig(metric=None)
+R_CFG = configs.RecordConfig(metric=None, dt=0.001)
+
 
 def f0(m_cfg, e_cfg, t_cfg, v):
     """Bacteria optimizer/ Pop chemotaxis"""
     p_cfg = configs.PopulationConfig(n=100)
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
-    r_cfg = configs.RecordConfig(metric=None)
+    r_cfg = R_CFG
 
-    time, env, data = experiments.run_pop_chemotaxis(
+    time, env, data = experiments.run_chemotaxis(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -61,13 +60,14 @@ def f0(m_cfg, e_cfg, t_cfg, v):
         if_cfg,
         r_cfg
     )
-    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
     fig.show()
     fig_env.show()
     # Plot the first 60 s
     vid = graphics.rec_pop_chemotaxis(time, env, data)
     return time, env, data
     # data: s, c, cw.
+
 
 def f1():
     """
@@ -91,6 +91,7 @@ def f1():
         json.dumps(dif.tolist(), indent=2) + '\n',
         encoding='utf-8',
     )
+
 
 def plot_sample():
     """
@@ -172,6 +173,7 @@ def f2():
     fig.show()
     plt.savefig(str(plot_path / 'f2_bootstrap.png'))
 
+
 def f3():
     """
     Plot v=5, v=25 gaussian case, autocorrelation time proof of concept
@@ -183,19 +185,131 @@ def f3():
 
 
 def f4():
-    """
-    Chemotaxis on AIF neuron
-    :return:
-    """
-    t_cfg = configs.TimeConfig(t=100, dt=0.001, unit='s')
-    if_cfg = configs.InterfaceConfig(random_c0=False, speed_um_per_s=10, angle_rad_per_s=20, random_hd_sign=True)
+    """Plot chemotaxis for a single AIF agent."""
+    return _plot_aif_chemotaxis()
 
-    n_cfg = configs.AdaptiveIntegrateFire()
-    time, env, data = experiments.run_opt(n_cfg, None, GS_ENV_CONFIG, t_cfg, if_cfg)
-    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
+
+def _plot_aif_chemotaxis(p_cfg=None):
+    t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
+    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=10, angle_rad_per_s=20, random_hd_sign=True)
+
+    o_cfg = configs.AdaptiveIntegrateFire()
+    time, env, data = experiments.run_aif_opt(o_cfg, GS_ENV_CONFIG, t_cfg, if_cfg, p_cfg=p_cfg)
+    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
 
     fig.show()
     fig_env.show()
+    return fig, fig_env
+
+
+def f5():
+    """
+    Run n=100, t=200.
+    """
+    t = 200
+    p_cfg = configs.PopulationConfig(n=100)
+
+    t_cfg = configs.TimeConfig(t=t, dt=0.001, unit='s')
+    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=5, angle_rad_per_s=20, random_hd_sign=True)
+    e_cfg = SIG_ENV_CONFIG
+
+    o_cfg = B_CFG
+    m_cfg = FN_MOTOR_CONFIG
+
+    r_cfg = R_CFG
+
+    time, env, data = experiments.run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
+    data_path.mkdir(parents=True, exist_ok=True)
+    with (data_path / f'f5_sig_t={t}.json').open('w', encoding='utf-8') as file:
+        json.dump({'s': data['s'].tolist()}, file)
+        file.write('\n')
+
+    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
+    plot_path.mkdir(parents=True, exist_ok=True)
+    fig.savefig(plot_path / 'f5.png')
+    fig_env.savefig(plot_path / 'f5_env.png')
+    fig.show()
+    fig_env.show()
+
+
+def f6():
+    """Compare attractant autocorrelation across three 500-second windows."""
+    t = 5000
+    dt = 0.001
+    p_cfg = configs.PopulationConfig(n=100)
+    t_cfg = configs.TimeConfig(t=t, dt=dt, unit='s')
+    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=5, angle_rad_per_s=20, random_hd_sign=True)
+
+    windows = {'S0': (0, 500), 'S1': (1500, 2000), 'S2': (4500, 5000)}
+    overview_steps = np.arange(0, round(t / dt) + 1, round(10 / dt))
+    window_steps = {
+        label: np.arange(round(start / dt), round(stop / dt) + 1)
+        for label, (start, stop) in windows.items()
+    }
+    sample_steps = np.unique(np.concatenate([overview_steps, *window_steps.values()]))
+    time, s_mean = experiments.sample_pop_attractant(
+        p_cfg, B_CFG, FN_MOTOR_CONFIG, SIG_ENV_CONFIG, t_cfg, if_cfg, sample_steps
+    )
+
+    overview = sample_steps.searchsorted(overview_steps)
+    segments = {}
+    for label, steps in window_steps.items():
+        indices = sample_steps.searchsorted(steps)
+        segments[label] = {'time': time[indices].tolist(), 's': s_mean[indices].tolist()}
+
+    result = {'time': time[overview].tolist(), 's': s_mean[overview].tolist(), 'segments': segments}
+    data_path.mkdir(parents=True, exist_ok=True)
+    with (data_path / f'f6_sig_t={t}_v2.json').open('w', encoding='utf-8') as file:
+        json.dump(result, file)
+        file.write('\n')
+
+    fig = plot_f6(result)
+    helper.save_figure(fig, 'f6_autocorrelation2', plot_path)
+    fig.show()
+    return fig
+
+
+def plot_f6(result):
+    """Plot the overview and autocorrelations from an f6 result."""
+    correlations = {}
+    windows = {}
+    for label, segment in result['segments'].items():
+        time = np.asarray(segment['time'])
+        start, stop = time[0], time[-1]
+        legend_label = f'{label} ({start:g}–{stop:g} s)'
+        correlations[legend_label] = (time - start, analysis.autocorr(segment['s']))
+        windows[legend_label] = (start, stop)
+
+    return graphics.plot_autocorr_comparison(result['time'], result['s'], correlations, windows=windows)
+
+
+def f7():
+    """Plot chemotaxis for 100 AIF agents using the f4 settings."""
+    return _plot_aif_chemotaxis(P_CFG)
+
+
+## 11/12/2026 template functions
+def analysis_chemotaxis():
+    p_cfg = configs.PopulationConfig(n=1)
+    b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
+    m_cfg = FN_MOTOR_CONFIG
+    e_cfg = SIG_ENV_CONFIG
+    t_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
+
+    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=25, angle_rad_per_s=20, random_hd_sign=True)
+    r_cfg = configs.RecordConfig(metric=None, dt=0.001)
+
+    figs = analysis.chemotaxis(
+        p_cfg,
+        b_cfg,
+        m_cfg,
+        e_cfg,
+        t_cfg,
+        if_cfg,
+        r_cfg
+    )
+    for key in figs:
+            figs[key].show()
 
 
 if __name__ == '__main__':
@@ -203,6 +317,7 @@ if __name__ == '__main__':
     # plot_sample()
     # f1()
     # f2()
-    f4()
-
-
+    # f4()
+    # f5()
+    # f7()
+    analysis_chemotaxis()

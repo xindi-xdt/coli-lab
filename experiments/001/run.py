@@ -9,7 +9,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs, graphics
+    from utils import analysis, configs, graphics
 
 # 5/11/26 T meeting configs
 path_artifacts = Path(__file__).resolve().parent / 'artifacts'
@@ -80,7 +80,7 @@ def demo_freq_input_flif():
 def demo_bcw_fn():
     time_config = configs.TimeConfig(t=20, dt=0.001, unit='s')
     input_config = configs.InputConfig(start=0, base=0, amp=1.2, noise_sd=0.1, noise_type='color')
-    fig1 = analyses.bcw_input_curve(fn_motor_config, time_config, input_config)
+    fig1 = analysis.bcw_input_curve(fn_motor_config, time_config, input_config)
     save_figure(fig1, 'bcw_fn')
 
 
@@ -88,7 +88,7 @@ def demo_bcw_flif():
     time_config = configs.TimeConfig(t=20, dt=0.001, unit='s')
     input_config = configs.InputConfig(start=0, base=0, amp=1.2, noise_sd=0.1, noise_type='color')
 
-    fig1 = analyses.bcw_input_curve(flif_motor_config, time_config, input_config)
+    fig1 = analysis.bcw_input_curve(flif_motor_config, time_config, input_config)
     save_figure(fig1, 'bcw_flif')
 
 
@@ -98,7 +98,7 @@ def demo_bcw_flif():
 def demo_chemo_fn():
     motor_config = fn_motor_config
     time_config = configs.TimeConfig(t=60, dt=0.001, unit='s')
-    chemo_fig0, chemo_fig = analyses.chemotaxis(bacteria_config, motor_config, env_config, time_config, if_config)
+    chemo_fig0, chemo_fig = analysis.chemotaxis_skim(bacteria_config, motor_config, env_config, time_config, if_config)
     save_figure(chemo_fig0, 'chemo_fn_plot=trajectory')
     save_figure(chemo_fig, 'chemo_fn_plot=signals')
 
@@ -106,7 +106,7 @@ def demo_chemo_fn():
 def demo_chemo_flif():
     motor_config = flif_motor_config
     time_config = configs.TimeConfig(t=60, dt=0.001, unit='s')
-    chemo_fig0, chemo_fig = analyses.chemotaxis(bacteria_config, motor_config, env_config, time_config, if_config)
+    chemo_fig0, chemo_fig = analysis.chemotaxis_skim(bacteria_config, motor_config, env_config, time_config, if_config)
     save_figure(chemo_fig0, 'chemo_flif_plot=trajectory')
     save_figure(chemo_fig, 'chemo_flif_plot=signals')
 
@@ -127,7 +127,7 @@ def demo_single_input_response():
     }
 
     for input_name, input_config in input_configs.items():
-        fig1 = analyses.input_response(
+        fig1 = analysis.input_response(
             bacteria_config, fn_motor_config,
             time_config, input_config,
         )
@@ -137,16 +137,16 @@ def demo_single_input_response():
 
 def demo_pop_flif():
     m_cfg = flif_motor_config
-    pop_pulse_fig = analyses.pop_pulse_response(m_cfg)
-    pop_step_fig = analyses.pop_step_response(m_cfg)
+    pop_pulse_fig = analysis.pop_pulse_response(m_cfg)
+    pop_step_fig = analysis.pop_step_response(m_cfg)
     save_figure(pop_pulse_fig, 'pop_flif_response=pulse')
     save_figure(pop_step_fig, 'pop_flif_response=step')
 
 
 def demo_pop_fn():
     m_cfg = fn_motor_config
-    pop_pulse_fig = analyses.pop_pulse_response(m_cfg)
-    pop_step_fig = analyses.pop_step_response(m_cfg)
+    pop_pulse_fig = analysis.pop_pulse_response(m_cfg)
+    pop_step_fig = analysis.pop_step_response(m_cfg)
 
     save_figure(pop_pulse_fig, 'pop_fn_response=pulse')
     save_figure(pop_step_fig, 'pop_fn_response=step')

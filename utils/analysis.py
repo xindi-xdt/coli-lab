@@ -9,8 +9,8 @@ import pandas as pd
 import scipy.stats as stats
 import seaborn as sns
 
-from utils.experiments import run_chemotaxis, run_motor, run_bacteria
-from utils.graphics import plot_env, plot_phase_diagram
+from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis
+from utils.graphics import plot_env, plot_phase_diagram, plot_chemotaxis
 
 if __package__:
     from . import configs, environment, helper, interface, motor
@@ -19,14 +19,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(project_root))
-    from utils import (
-        bacterium,
-        configs,
-        environment,
-        helper,
-        interface,
-        motor
-    )
+    from utils import (configs, environment, helper, interface, motor)
 
 
 def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
@@ -200,7 +193,7 @@ def pop_step_response(b_cfg, m_cfg):
     return run_pop_response(pop_cfg, b_cfg, m_cfg, t_cfg, b_input_cfg, m_input_cfg)
 
 
-def chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+def chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     """
     This version is noise-free. Env doesn't have noise.
     :param b_cfg: bacteria
@@ -211,7 +204,7 @@ def chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     :return: fig_2d (2d playground) , fig_skim (S, K, I, M)
     """
     np.random.seed(0)
-    time, e, s_data, m_data, c_data, cw_data, k_data, i_data = run_chemotaxis(
+    time, e, s_data, m_data, c_data, cw_data, k_data, i_data = run_chemotaxis_skim(
         b_cfg, m_cfg, e_cfg, t_cfg, if_cfg
     )
 
@@ -239,66 +232,19 @@ def chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
     return fig_2d, fig_skim
 
-
-def pop_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg):
-    """"""
-    np.random.seed(0)
-
-    n = 50
-    if_cfg = configs.InterfaceConfig(random=True, angle_deg_per_s=1000, speed_um_per_s=25)
-
-    steps, time = helper.get_timestep(t_cfg)
-
-    # Run/tumble
-    s_data = np.zeros((n, steps))
-    # m_data = np.zeros(steps)
-    # c_data = np.zeros((steps, 2))  # coordinate
-    cw_data = np.zeros((n, steps))
-
-    for i in range(n):
-        # Initialize random position
-        b = bacterium.Bacterium(b_cfg, m_cfg, t_cfg)
-        e = environment.Environment(e_cfg)
-        sim = interface.EnvBacInterface(env=e, agent=b, if_cfg=if_cfg)
-        for j in range(steps):
-            s_data[i, j], _ = sim.step()
-            # m_data[i] = sim.agent.get_m()
-            cw_data[i, j] = sim.agent.motor.get_cw()
-
-    fig, ax = plt.subplots(2, 1, figsize=(12, 12))
-
-    ## 95% confidence interval = 1.96 SD
-    s_mean = np.mean(s_data, axis=0)
-    s_sem = np.std(s_data, axis=0, ddof=1) / np.sqrt(n)  # dof = N - ddof
-    s_ci_95 = 1.96 * s_sem
-
-    ax[0].plot(time, s_mean, label='Mean S', color='tab:blue')
-    ax[0].fill_between(
-        time,
-        s_mean - s_ci_95,
-        s_mean + s_ci_95,
-        alpha=0.25,
-        label='95% CI',
-        color='tab:blue'
+def chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
+    time, env, data = run_chemotaxis(
+        p_cfg,
+        b_cfg,
+        m_cfg,
+        e_cfg,
+        t_cfg,
+        if_cfg,
+        r_cfg
     )
-    ax[0].set(
-        ylabel='S',
-        title='Attractant S(t)',
-    )
-    ax[0].legend()
-    ax[0].grid(alpha=0.3)
+    fig, fig_env = plot_chemotaxis(time, env, data)
+    return {'chemo_t': fig, 'chemo_env': fig_env}
 
-    ax[1].plot(time, np.mean(cw_data, axis=0))
-    ax[1].set(
-        ylabel='P(tumble)',
-        title='Tumble probability P(tumble, t)',
-    )
-    ax[1].grid(alpha=0.3)
-    ax[-1].set(xlabel=f'time ({t_cfg.unit})')
-
-    fig.suptitle(f'n={n} Population chemotaxis')
-
-    return fig
 
 
 ### Demo
@@ -388,7 +334,7 @@ def demo_chemo_fn():
     bacteria_config = configs.BacteriaConfig(S_st=0.5, a_st=0.5)
     env_config = configs.EnvironmentConfig(r_um=100, s_max=1)
 
-    chemo_fig0, fig = chemotaxis(bacteria_config, fn_motor_config, env_config, time_config, if_config)
+    chemo_fig0, fig = chemotaxis_skim(bacteria_config, fn_motor_config, env_config, time_config, if_config)
     chemo_fig0.show()
     fig.show()
 
@@ -399,7 +345,7 @@ def demo_chemo_lif():
     bacteria_config = configs.BacteriaConfig(S_st=0.5, a_st=0.5)
     env_config = configs.EnvironmentConfig(r_um=150, s_max=1)
     if_config = configs.InterfaceConfig(random=False, speed_um_per_s=25, angle_deg_per_s=1000)
-    chemo_fig0, fig = chemotaxis(bacteria_config, motor_config, env_config, time_config, if_config)
+    chemo_fig0, fig = chemotaxis_skim(bacteria_config, motor_config, env_config, time_config, if_config)
     chemo_fig0.show()
     fig.show()
 
@@ -437,7 +383,7 @@ def video_chemo(r, motor_type):
     if_config = configs.InterfaceConfig(random=False, speed_um_per_s=25, angle_deg_per_s=1000)
 
     motor_config = lif_motor_config if motor_type == 'lif' else fn_motor_config
-    time, env, s_data, _, c_data, cw_data, k_data, i_data = run_chemotaxis(
+    time, env, s_data, _, c_data, cw_data, k_data, i_data = run_chemotaxis_skim(
         bacteria_config,
         motor_config,
         env_config,
@@ -641,6 +587,25 @@ def test_paired_samples_t(s0, s_end):
     plt.show()
 
     return fig_box
+
+
+def autocorr(values):
+    """Return the mean-centered autocorrelation at every nonnegative lag.
+
+    The full-length autocovariance is normalized by its lag-zero value, as in
+    the autocorrelation tutorial. Constant series return NaNs.
+    """
+    values = np.asarray(values, dtype=float)
+    if values.ndim != 1 or values.size < 2 or not np.isfinite(values).all():
+        raise ValueError('Autocorrelation requires at least two finite values in a 1D series.')
+    if np.all(values == values[0]):
+        return np.full(values.shape, np.nan)
+
+    centered = values - values.mean()
+    fft_size = 1 << (2 * values.size - 1).bit_length()
+    spectrum = np.fft.rfft(centered, n=fft_size)
+    corr = np.fft.irfft(spectrum * spectrum.conj(), n=fft_size)[:values.size]
+    return corr / corr[0]
 
 
 def metric_s(time, s_data: np.ndarray) -> tuple[float, float, float]:

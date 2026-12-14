@@ -2,6 +2,7 @@
 
 
 ## Introduction to this project
+
 Project assesses the properties of a bacteria-inspired optimizer. The bacteria optimizer looks for the location with the 
 highest attractant S (or lowest repellent). It solves a gradient ascent problem for attractant, and descent for 
 repellent.

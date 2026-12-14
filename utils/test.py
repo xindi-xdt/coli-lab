@@ -6,7 +6,7 @@ import numpy as np
 import configs
 import helper
 import motor
-import analyses
+import analysis
 from utils import experiments
 
 

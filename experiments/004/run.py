@@ -11,7 +11,7 @@ else:
 
     project_root = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(project_root))
-    from utils import analyses, configs, helper, experiments, graphics
+    from utils import analysis, configs, helper, experiments, graphics
 
 path = Path(__file__).resolve().parent / 'artifacts/'
 
@@ -41,7 +41,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    time, env, data = experiments.run_pop_chemotaxis(
+    time, env, data = experiments.run_chemotaxis(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -50,7 +50,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
     fig.show()
     fig_env.show()
 
@@ -97,7 +97,7 @@ def f5():
         for j, spd in enumerate(speed):
             counter += 1
             if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=spd, angle_rad_per_s=20, random_hd_sign=True)
-            time, _, data = experiments.run_pop_chemotaxis(
+            time, _, data = experiments.run_chemotaxis(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -106,7 +106,7 @@ def f5():
                 if_cfg
             )
             s_data = data['s']
-            sd[i, j], plateau[i, j], rate[i, j] = analyses.metric_s(time, s_data)
+            sd[i, j], plateau[i, j], rate[i, j] = analysis.metric_s(time, s_data)
             print(f'{counter / n_runs * 100:.2f}%')
 
     results_path = path / 'f5.json'
@@ -176,7 +176,7 @@ def f6():
         for j, spd in enumerate(speed):
             counter += 1
             if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=spd, angle_rad_per_s=20, random_hd_sign=True)
-            time, _, data = experiments.run_pop_chemotaxis(
+            time, _, data = experiments.run_chemotaxis(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -185,7 +185,7 @@ def f6():
                 if_cfg
             )
             s_data = data['s']
-            sd[i, j], plateau[i, j], rate[i, j] = analyses.metric_s(time, s_data)
+            sd[i, j], plateau[i, j], rate[i, j] = analysis.metric_s(time, s_data)
             print(f'{counter / n_runs * 100:.2f}%')
 
     results_path = path / 'f6.json'
@@ -216,7 +216,7 @@ def plot_one_chem(m_cfg, e_cfg, if_cfg, i_st):
     """Plot single bacteria chemotaxis trace"""
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=i_st)
 
-    fig_2d, fig_skim = analyses.chemotaxis(b_cfg, m_cfg=m_cfg, e_cfg=e_cfg, t_cfg=TIME_CONFIG, if_cfg=if_cfg)
+    fig_2d, fig_skim = analysis.chemotaxis_skim(b_cfg, m_cfg=m_cfg, e_cfg=e_cfg, t_cfg=TIME_CONFIG, if_cfg=if_cfg)
     fig_2d.show()
     fig_skim.show()
 
@@ -227,7 +227,7 @@ def f7(m_cfg, e_cfg, v):
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    time, env, data = experiments.run_pop_chemotaxis(
+    time, env, data = experiments.run_chemotaxis(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -236,7 +236,7 @@ def f7(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_pop_chemotaxis(time, env, data, colorscheme=0)
+    fig, fig_env = graphics.plot_chemotaxis(time, env, data, colorscheme=0)
     fig.show()
     fig_env.show()
 

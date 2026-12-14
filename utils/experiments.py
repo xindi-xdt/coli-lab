@@ -350,24 +350,26 @@ def run_opt(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     if isinstance(o_cfg, configs.AdaptiveIntegrateFire):
         return run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg)
     elif isinstance(o_cfg, configs.BacteriaConfig):
-        return run_chemotaxis(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg)
+        return run_chemotaxis_skim(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg)
     elif isinstance(o_cfg, configs.GradientDescent):
         pass
     return None
 
 
-def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg):
-    """Optimizer is an AIF neuron"""
+def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg, *, p_cfg=None):
+    """Run AIF chemotaxis with one agent by default or a specified population."""
     steps, time = helper.get_timestep(t_cfg)
     e = environment.build_env(e_cfg)
 
-    p_cfg = configs.PopulationConfig(n=1)
+    if p_cfg is None:
+        p_cfg = configs.PopulationConfig(n=1)
 
     sim = interface.EnvAifInterface(env=e, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
 
-    cw_data = np.zeros((steps, 1), dtype=bool)
-    c_data = np.zeros((steps, 2, 1))
-    s_data = np.zeros((steps, 1), dtype=np.float64)
+    n = p_cfg.n
+    cw_data = np.zeros((steps, n), dtype=bool)
+    c_data = np.zeros((steps, 2, n))
+    s_data = np.zeros((steps, n), dtype=np.float64)
 
     s_data[0], c_data[0] = sim.get_data()
     cw_data[0] = sim.agent.get_cw()
@@ -379,7 +381,7 @@ def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg):
     return time, e, data
 
 
-def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
+def run_chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     """Run one bacterium and return the environment and recorded signals. """
     steps, time = helper.get_timestep(t_cfg)
     e = environment.build_env(e_cfg)
@@ -406,11 +408,11 @@ def run_chemotaxis(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     return time, e, s_data, m_data, c_data, cw_data, k_data, i_data
 
 
-def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
+def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     """
 
     :param p_cfg:
-    :param b_cfg:
+    :param o_cfg:
     :param m_cfg:
     :param e_cfg:
     :param t_cfg:
@@ -419,16 +421,16 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     :return: time, env, data
     """
     np.random.seed(0)
-    steps, time = helper.get_timestep(t_cfg)
-    steps_rec, itv_rec = helper.get_steps_record(t_cfg)
+    steps, time = helper.get_timestep(t_cfg, r_cfg)
+    steps_rec, itv_rec = helper.get_steps_record(t_cfg, r_cfg)
 
     env = environment.build_env(e_cfg)
     N = p_cfg.n
     if isinstance(if_cfg, configs.InterfaceConfig):
-        simulation = interface.EnvBacInterface(env=env, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
+        simulation = interface.EnvBacInterface(env=env, b_cfg=o_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
                                                p_cfg=p_cfg)
     elif isinstance(if_cfg, configs.GdInterfaceConfig):
-        simulation = interface.EnvGdInterface(env, b_cfg, if_cfg, t_cfg, p_cfg)
+        simulation = interface.EnvGdInterface(env, o_cfg, if_cfg, t_cfg, p_cfg)
     else:
         raise NotImplementedError
 
@@ -449,13 +451,12 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     elif rec_type == 'mean':
         s_0, _ = simulation.get_data()
         s_data[0] = np.mean(s_0)
-    if isinstance(b_cfg, configs.GradientDescent):
+    if isinstance(o_cfg, configs.GradientDescent):
 
         for i in range(1, steps):
             if i % itv_rec == 0:
                 j = int(i // itv_rec)
                 s_data[j], c_data[j] = simulation.step()
-                # cw_data[j] = simulation.agent.get_cw()
             else:
                 simulation.step()
     else:
@@ -477,3 +478,35 @@ def run_pop_chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     data = {'s': s_data, 'c': c_data, 'cw': cw_data}
 
     return time, env, data
+
+
+def sample_pop_attractant(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, sample_steps):
+    """Return times and population mean attractant at selected integration steps.
+
+    Step zero is the initial state. The simulation advances through every step
+    up to the last sample, using ``t_cfg.dt`` as its time step.
+    """
+    sample_steps = np.asarray(sample_steps)
+    if (
+        sample_steps.ndim != 1
+        or sample_steps.size == 0
+        or not np.issubdtype(sample_steps.dtype, np.integer)
+        or sample_steps[0] < 0
+        or sample_steps[-1] >= helper.get_step(t_cfg)
+        or np.any(sample_steps[1:] <= sample_steps[:-1])
+    ):
+        raise ValueError('sample_steps must be increasing integer steps within the simulation.')
+
+    np.random.seed(0)
+    env = environment.build_env(e_cfg)
+    simulation = interface.EnvBacInterface(env, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg)
+    s_mean = np.empty(sample_steps.size)
+
+    previous_step = 0
+    for i, step in enumerate(sample_steps):
+        for _ in range(previous_step, step):
+            simulation.advance()
+        s_mean[i] = simulation.get_s().mean()
+        previous_step = step
+
+    return sample_steps * t_cfg.dt, s_mean

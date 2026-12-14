@@ -122,13 +122,12 @@ class EnvBacInterface(Interface):
         self.rng = np.random.default_rng(seed=0)
 
     def step(self):
-        """
-        At each step, interface gets stimulus s from environment, feeds into agent, and gets agent's motor cw state.
-        If cw is True, then bacteria tumbles. Tumble: agent angle += 1 deg per 0.001 s.
-        If cw is False, then bacteria runs. Run: agent moves along its angle with speed 25 um/s.
+        """Advance the simulation and return the new attractant and positions."""
+        self.advance()
+        return self.get_data()
 
-        :return:
-        """
+    def advance(self):
+        """Advance the motor and position by one time step."""
         # Agent updates its own state
         self.agent.step(self.get_s())
 
@@ -171,11 +170,6 @@ class EnvBacInterface(Interface):
 
         # Update memory
         self.tumble_memory = agent_cw.copy()
-
-        # Sense at new location
-        s = self.get_s()
-
-        return s, self.agent_xy.copy()
 
 
 class EnvGdInterface(Interface):

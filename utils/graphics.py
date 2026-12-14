@@ -335,12 +335,13 @@ def plot_phase_diagram(m_cfg: configs.MotorConfig, t_cfg=None, input_current=1.0
     return fig
 
 
-def plot_pop_chemotaxis(time, env, data):
-    fig, ax = plt.subplots(3, 1, sharex=True, figsize=(10, 6))
+def plot_chemotaxis(time, env, data):
+    """Plot S(t) and P_tumble(t)"""
+    fig, ax = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
 
-    s_mean = _plot_s(time, data['s'], ax[0])
-    _plot_autocorr(time, s_mean, ax[1])
-    _plot_cw(time, data['cw'], ax[2])
+    _plot_s(time, data['s'], ax[0])
+    # _plot_autocorr(time, s_mean, ax[1])
+    _plot_cw(time, data['cw'], ax[1])
 
     fig.suptitle(f'Population chemotaxis (n={data["s"].shape[1]})')
     fig.tight_layout()
@@ -350,6 +351,25 @@ def plot_pop_chemotaxis(time, env, data):
     fig_env.tight_layout()
 
     return fig, fig_env
+
+
+def plot_autocorr_comparison(time, s_mean, correlations, *, windows=None):
+    """Plot an attractant overview and labeled ACFs, shading optional time windows."""
+    fig, (signal_ax, acf_ax) = plt.subplots(2, 1, figsize=(9, 6), layout='constrained')
+    signal_ax.plot(time, s_mean)
+    signal_ax.set(xlabel='Time (s)', ylabel='Mean S', title='Population mean attractant')
+
+    acf_ax.axhline(0, color='0.5', linewidth=0.8)
+    for label, (lags, corr) in correlations.items():
+        line, = acf_ax.plot(lags, corr, label=label)
+        if windows is not None:
+            signal_ax.axvspan(*windows[label], color=line.get_color(), alpha=0.2, linewidth=0)
+    acf_ax.set(xlabel='Lag (s)', ylabel='Autocorrelation', title='Autocorrelation by time window')
+    acf_ax.legend()
+
+    for ax in (signal_ax, acf_ax):
+        ax.grid(alpha=0.3)
+    return fig
 
 
 # def plot_frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
@@ -461,19 +481,19 @@ def plot_pop_chemotaxis(time, env, data):
 
 
 def _plot_s(time, s_data, ax):
-    sample_indices = _one_second_sample_indices(time)
-    s_mean = np.mean(s_data, axis=1)
-    s_sd = np.std(s_data, axis=1)
+    # sample_indices = _one_second_sample_indices(time)
+    mean = np.mean(s_data, axis=1)
+    sd = np.std(s_data, axis=1)
 
-    sampled_time = time[sample_indices]
-    sampled_mean = s_mean[sample_indices]
-    sampled_sd = s_sd[sample_indices]
+    # sampled_time = time[sample_indices]
+    # sampled_mean = s_mean[sample_indices]
+    # sampled_sd = s_sd[sample_indices]
 
-    ax.plot(sampled_time, sampled_mean, color='tab:blue', label='Mean S')
+    ax.plot(time, mean, color='tab:blue', label='Mean S')
     ax.fill_between(
-        sampled_time,
-        sampled_mean - sampled_sd,
-        sampled_mean + sampled_sd,
+        time,
+        mean - sd,
+        mean + sd,
         color='tab:blue',
         alpha=0.25,
         label='Mean ± SD',
@@ -482,11 +502,12 @@ def _plot_s(time, s_data, ax):
     ax.grid(alpha=0.3)
     ax.legend()
 
-    return s_mean
+    return None
 
 
 def _plot_autocorr(time, s_mean, ax):
-    """Plot autocorrelation between now and 1s before. If |r| resembles memory/same trend as 1 s ago"""
+    """Plot autocorrelation between now and 1s before. If |r| resembles memory/same trend as 1 s ago
+    TODO: this is autocorr of a fixed lag over time window., """
     # Assume time is 0, 0.1, 0.2, ... in s.
     tau = 10  # t_shift
     w = 20  # time window
@@ -517,8 +538,9 @@ def _plot_cw(time, cw_data, ax):
     ax.set(
         xlabel='time (s)',
         ylabel='P(tumble)',
-        title='Tumble probability P(tumble, t)',
+        title='Tumble probability',
         ylim=(-0.05, 1.05),
+        label = 'Mean P(tumble)'
     )
     ax.grid(alpha=0.3)
 
@@ -526,4 +548,4 @@ def _plot_cw(time, cw_data, ax):
 def corr(X, Y):
     if np.ptp(X) == 0 or np.ptp(Y) == 0:
         return np.nan
-    return np.corrcoef(X, Y)[0, 1]
+    return None

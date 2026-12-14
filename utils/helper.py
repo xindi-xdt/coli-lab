@@ -21,7 +21,7 @@ def save_figure(fig, name, output_dir):
     fig.savefig(output_dir / f'{name}.png', dpi=150, bbox_inches='tight')
 
 
-def get_timestep(time_config):
+def get_timestep(t_cfg, r_cfg):
     """
     Get timestep.
     :param t: time.
@@ -29,26 +29,24 @@ def get_timestep(time_config):
     :param unit: unit of t.
     :return: num steps: int, timestep: array.
     """
-    t = time_config.t
-    dt = time_config.dt
-    unit = time_config.unit
+    t = t_cfg.t
+    dt = t_cfg.dt
+    # unit = t_cfg.unit
 
     steps = int(t / dt + 1)
-    time = np.linspace(0, t, steps)
+    # time = np.linspace(0, t, steps)
 
-    if unit == 'ms':
-        print(f't = {t} ms, dt = {dt} ms.\n')
-    elif unit == 's':
-        print(f't = {t} s, dt = {dt} s.\n')
-    else:
-        raise NotImplementedError(f'Unit {unit} is not supported.')
+    # if unit == 'ms':
+    #     print(f't = {t} ms, dt = {dt} ms.\n')
+    # elif unit == 's':
+    print(f't = {t} s, dt = {dt} s.\n')
+    # else:
+    #     raise NotImplementedError(f'Unit {unit} is not supported.')
 
-
-    dt_rec = time_config.dt_record
-    steps_record = int(t / dt_rec + 1)
-
-    time = np.linspace(0, t, steps_record)
-
+    dt_rec = r_cfg.dt
+    steps_rec = int(t / dt_rec + 1)
+    #
+    time = np.linspace(0, t, steps_rec)
 
     return steps, time
 
@@ -62,15 +60,17 @@ def get_step(time_config):
     return steps
 
 
-def get_steps_record(t_cfg: configs.TimeConfig):
+def get_steps_record(t_cfg: configs.TimeConfig, r_cfg: configs.RecordConfig):
+    """dt_rec is the """
     t = t_cfg.t
     dt = t_cfg.dt
-    dt_record = t_cfg.dt_record
+    dt_rec = r_cfg.dt
 
-    steps_record = int(t / dt_record + 1)
-    # time = np.linspace(0, t, steps_record)
-    itv_rec = int(dt_record /dt)
-    return steps_record, itv_rec
+    steps_rec = int(t / dt_rec + 1)
+    itv_rec = int(dt_rec / dt)
+    print(f'steps rec={steps_rec} steps, record 1 point every {itv_rec} steps, dt rec={dt_rec} s')
+    return steps_rec, itv_rec
+
 
 def get_input(input_config, time_config):
     start = input_config.start
@@ -105,6 +105,7 @@ def get_input(input_config, time_config):
         arr_input += noise
     return arr_input
 
+
 def get_color_noise(input_config, time_config):
     noise_sd = input_config.noise_sd
     t = time_config.t
@@ -122,18 +123,21 @@ def get_color_noise(input_config, time_config):
     noise = noise_lp
     return noise
 
+
 def get_cw_bias(cw_data, over):
     if over == 't':
         ax = 1
     elif over == 'n':
-         ax = 0
-    else: raise ValueError
+        ax = 0
+    else:
+        raise ValueError
     cw_bias = np.mean(cw_data > 0, axis=ax)
     return cw_bias
 
+
 def get_cw_data(m_data, m_cfg):
     if isinstance(m_cfg, configs.FitzhughNagumo):
-        cw_data= m_data > 0  # A bool matrix
+        cw_data = m_data > 0  # A bool matrix
     elif isinstance(m_cfg, configs.FixedLIF):
         cw_data = m_data >= m_cfg.threshold
     elif isinstance(m_cfg, configs.LeakyIntegrateFire):
@@ -149,7 +153,6 @@ def get_random_c(e_cfg, distance=None):
     c = np.random.uniform(-r, r, size=2)
 
     return c[0], c[1]
-
 
 
 def get_tumble_count(cw_trace):

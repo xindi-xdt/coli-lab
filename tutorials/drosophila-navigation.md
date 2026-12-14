@@ -68,7 +68,7 @@ Memory ≈ integration
 
 ## Drosophila anatomy
 ### Central complex
-![fly-brain.png](fly-brain.png)
+![fly-brain.png](assets/fly-brain.png)
 Protocerebral bridge (PB)
 - EPG (external postganglial): compass/heading neurons
   - Connects to PFL3 via direct and indirect (local $\triangle$7 neurons) connections

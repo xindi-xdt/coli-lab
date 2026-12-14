@@ -57,7 +57,7 @@ class TimeConfig:
     t: float = 10
     dt: float = 0.001
     unit: str = "s"
-    dt_record: float=0.001
+    # dt_record: float=0.001
 
 @dataclass(kw_only=True)
 class OptimizerConfig:
@@ -159,7 +159,7 @@ class GdInterfaceConfig:
 
 @dataclass(kw_only=True)
 class RecordConfig:
-    # rec_dt: float
+    dt: float
     metric: str | None
 
 
