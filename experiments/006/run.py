@@ -1,6 +1,7 @@
 # 8/12/2026
 # 1. Run bootstrap sampling
 # 2. Think about what to do next, maybe autocorrelation time.
+# 3. Chemotaxis analysis
 
 import json
 from pathlib import Path
@@ -64,7 +65,6 @@ def f0(m_cfg, e_cfg, t_cfg, v):
     fig.show()
     fig_env.show()
     # Plot the first 60 s
-    vid = graphics.rec_pop_chemotaxis(time, env, data)
     return time, env, data
     # data: s, c, cw.
 
@@ -290,13 +290,13 @@ def f7():
 
 ## 11/12/2026 template functions
 def analysis_chemotaxis():
-    p_cfg = configs.PopulationConfig(n=1)
+    p_cfg = configs.PopulationConfig(n=100)
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
     m_cfg = FN_MOTOR_CONFIG
     e_cfg = SIG_ENV_CONFIG
-    t_cfg = configs.TimeConfig(t=10, dt=0.001, unit='s')
+    t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=25, angle_rad_per_s=20, random_hd_sign=True)
+    if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=5, angle_rad_per_s=20, random_hd_sign=True)
     r_cfg = configs.RecordConfig(metric=None, dt=0.001)
 
     figs = analysis.chemotaxis(
@@ -310,6 +310,7 @@ def analysis_chemotaxis():
     )
     for key in figs:
             figs[key].show()
+
 
 
 if __name__ == '__main__':

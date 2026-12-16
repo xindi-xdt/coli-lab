@@ -28,7 +28,11 @@ def build_env(config: configs.EnvironmentConfig):
     elif isinstance(config, configs.Hotpot):
         env = Hotpot(config)
     elif isinstance(config, configs.Linear):
-        env = Linear(config)
+        env = OneDimension(config)
+    elif isinstance(config, configs.Axial):
+        env = Axial(config)
+    elif isinstance(config, configs.SpikeAndSlab):
+        env = SpikeAndSlab(config)
     elif isinstance(config, configs.Gaussian):
         env = Gaussian(config)
     elif isinstance(config, configs.Quadratic):
@@ -50,24 +54,17 @@ def get_rho(xy: np.ndarray):
 class Environment:
     S_BASE = 1e-10  # In quadratic, s(0.001)=1e-10
 
-    def __init__(self, config: configs.EnvironmentConfig):
+    def __init__(self):
         """
         A petri dish environment. Contains s, an attractant for bacteria.
         r: radius (um)
         :param config:
         """
         self.name = ''
-        self.r = config.r_um
-        self.s_max = config.s_max
-        if self.s_max < self.S_BASE:
-            raise ValueError(
-                f's_max must be at least the S base of {self.S_BASE}, '
-                f'got {self.s_max}'
-            )
 
-    def get_s(self, xy: np.ndarray):
+    def get_s(self, *args, **kwargs):
         """Return concentration bounded by the shared base and ``s_max``."""
-        # raise NotImplementedError
+        raise NotImplementedError
         s = self._get_s(xy)
         return np.clip(s, self.S_BASE, self.s_max)
 
@@ -75,14 +72,88 @@ class Environment:
         """Calculate the environment-specific, unpadded concentration."""
         raise NotImplementedError
 
-    def change_s(self, c, action):
-        pass
-
     def get_grad(self, xy: np.ndarray):
         raise NotImplementedError
 
 
-class Circle(Environment):
+class OneDimension(Environment):
+    """Runs S = [S_BASE, 1]"""
+
+    def __init__(self):
+        super().__init__()
+        self.x = 100
+        self.s_max = 1
+
+    def get_s(self, x: np.ndarray):
+        s = self._get_s(x)
+        return np.clip(s, self.S_BASE, self.s_max)
+
+
+class Slope(OneDimension):
+    def __init__(self):
+        super().__init__()
+        self.name = 'Slope'
+
+    def _get_s(self, x: np.ndarray):
+        frac_x = x / self.x
+        return 1 - frac_x
+
+    def plot_env(self):
+        self._plot_env(self._get_s)
+
+
+class Slab(OneDimension):
+    def __init__(self, ):
+        super().__init__()
+        self.name = 'Slab'
+
+    def _get_s(self, x: np.ndarray):
+        return 0.5
+
+
+class SlopeSlab(OneDimension):
+    def __init__(self, ):
+        super().__init__()
+        self.name = 'Slopeslab'
+
+    def _get_s(self, x: np.ndarray):
+        frac_x = x / self.x
+        if frac_x > 0.5:
+            return frac_x
+        return 0.5
+
+
+class Jump(OneDimension):
+    def __init__(self, ):
+        super().__init__()
+        self.name = 'Jump'
+
+    def _get_s(self, x: np.ndarray):
+        frac_x = x / self.x
+        if frac_x > 0.5:
+            return 1
+        return 0.5
+
+
+class TwoDimension(Environment):
+    def __init__(self, config):
+        super().__init__()
+        self.s_max = config.s_max
+        if self.s_max < self.S_BASE:
+            raise ValueError(
+                f's_max must be at least the S base of {self.S_BASE}, '
+                f'got {self.s_max}'
+            )
+        self.r = config.r_um
+
+    def get_s(self, xy: np.ndarray):
+        """Return concentration bounded by the shared base and ``s_max``."""
+        # raise NotImplementedError
+        s = self._get_s(xy)
+        return np.clip(s, self.S_BASE, self.s_max)
+
+
+class Circle(TwoDimension):
     def __init__(self, config):
         super().__init__(config)
 
@@ -93,51 +164,6 @@ class Circle(Environment):
         if np.any(frac_r > 1 + tolerance) or np.any(frac_r < -tolerance):
             raise ValueError(f'frac_r has elements not in [0, 1], check Interface bound()')
         return None
-
-    def _plot_env(self, get_s, title, *, show=True):
-
-        coordinates = np.linspace(-self.r, self.r, 301)
-        x, y = np.meshgrid(coordinates, coordinates)
-        rho = np.hypot(x, y)
-        inside = rho <= self.r
-
-        s = np.full_like(rho, np.nan)
-        s[inside] = get_s(x[inside], y[inside])
-
-        cmap = plt.colormaps['viridis'].copy()
-        cmap.set_bad('white')
-
-        fig, ax = plt.subplots(figsize=(6, 5))
-        image = ax.imshow(
-            np.ma.masked_invalid(s),
-            extent=(-self.r, self.r, -self.r, self.r),
-            origin='lower',
-            cmap=cmap,
-            vmin=0,
-            vmax=self.s_max,
-        )
-        ax.add_patch(plt.Circle((0, 0), self.r, fill=False, color='black'))
-        ax.set(
-            aspect='equal',
-            xlabel='x (um)',
-            ylabel='y (um)',
-            title=title,
-        )
-        fig.colorbar(image, ax=ax, label='Attractant S')
-        fig.tight_layout()
-
-        if show:
-            plt.show()
-
-        return fig, ax
-
-
-class Square(Environment):
-    def __init__(self, config):
-        super().__init__(config)
-
-    def get_s(self, xy):
-        raise NotImplementedError
 
 
 ######***######
@@ -152,21 +178,80 @@ class Linear(Circle):
         frac_r = rho / self.r
         return (1.0 - frac_r) * self.s_max
 
-    def plot_env(self, *, show=True):
-        return self._plot_env(
-            lambda x, y: self.get_s(np.hypot(x, y)),
-            'Linear',
-            show=show,
-        )
-
     def get_grad(self, xy: np.ndarray):
-        # rho = get_rho(xy)
         rho, theta = cart_to_pol(xy)
         grad_r = np.ones_like(rho) * (-1) * self.s_max / self.r
         grad_r[rho == 0] = 0
         dx, dy = pol_to_cart(np.array([grad_r, theta]))
 
         return np.array([dx, dy])
+
+
+class Axial(Circle):
+    """Linear or quadratic field along x, with no dependence on y."""
+
+    def __init__(self, config: configs.Axial):
+        super().__init__(config)
+        self.name = 'Axial'
+        self.offset = config.offset
+        self.slope = config.slope
+        self.curvature = config.curvature
+
+    def _get_s(self, xy: np.ndarray):
+        x = np.asarray(xy[0], dtype=float)
+        return self.offset + self.slope * x - 0.5 * self.curvature * x ** 2
+
+    def get_grad(self, xy: np.ndarray):
+        # Use zero on the plateaus, including the clipping thresholds.
+        xy = np.asarray(xy, dtype=float)
+        s = self._get_s(xy)
+        interior = (self.S_BASE < s) & (s < self.s_max)
+        grad = np.zeros_like(xy)
+        grad[0] = np.where(interior, self.slope - self.curvature * xy[0], 0.0)
+        return grad
+
+
+class SpikeAndSlab(Circle):
+    """Disjoint, continuously differentiable peaks on a flat background."""
+
+    def __init__(self, config: configs.SpikeAndSlab):
+        super().__init__(config)
+        self.name = 'Spike and slab'
+        self.base = config.base
+        self.peaks = (
+            (config.local_x, config.local_radius, config.local_height),
+            (config.global_x, config.global_radius, self.s_max),
+        )
+        if not self.S_BASE <= self.base < config.local_height < self.s_max:
+            raise ValueError('Require S_BASE <= base < local_height < s_max.')
+        for centre, radius, _ in self.peaks:
+            if radius <= 0 or abs(centre) + radius > self.r:
+                raise ValueError('Each peak must have positive radius and fit in the disk.')
+        if abs(config.global_x - config.local_x) < config.local_radius + config.global_radius:
+            raise ValueError('The two peaks must not overlap.')
+
+    @staticmethod
+    def _profile(dx, y, radius):
+        return np.maximum(1.0 - (dx ** 2 + y ** 2) / radius ** 2, 0.0)
+
+    def _get_s(self, xy: np.ndarray):
+        x, y = np.asarray(xy, dtype=float)
+        s = np.full_like(x, self.base)
+        for centre, radius, height in self.peaks:
+            s += (height - self.base) * self._profile(x - centre, y, radius) ** 2
+        return s
+
+    def get_grad(self, xy: np.ndarray):
+        xy = np.asarray(xy, dtype=float)
+        x, y = xy
+        grad = np.zeros_like(xy)
+        for centre, radius, height in self.peaks:
+            dx = x - centre
+            scale = -4.0 * (height - self.base) / radius ** 2
+            factor = scale * self._profile(dx, y, radius)
+            grad[0] += factor * dx
+            grad[1] += factor * y
+        return grad
 
 
 class Gaussian(Circle):
@@ -188,13 +273,11 @@ class Gaussian(Circle):
         num = x ** 2 + y ** 2
         denom = 2 * (self.r * self.w) ** 2
 
-        return self.s_max * np.exp(-num/denom)
+        return self.s_max * np.exp(-num / denom)
 
     def get_grad(self, xy: np.ndarray):
-
-        s = self._get_s(xy) # TODO: no clipping
+        s = self._get_s(xy)  # TODO: no clipping
         sigma = self.w * self.r
-
 
         grad = -s / sigma ** 2 * xy
         return grad
@@ -312,8 +395,8 @@ class Hotpot(Circle):
 
         # TODO: codex, double check
         grad_r = (
-            -self.k * sgm * (1.0 - sgm)
-            + (2.0 * r_norm - 4.0 * r_norm ** 3) / self.r
+                -self.k * sgm * (1.0 - sgm)
+                + (2.0 * r_norm - 4.0 * r_norm ** 3) / self.r
         )
         radial_unit = np.divide(
             xy, rho, out=np.zeros_like(xy, dtype=float), where=rho > 0
@@ -327,7 +410,6 @@ class Hotpot(Circle):
         return grad_r * radial_unit
 
 
-
 def main():
     sig_cfg = configs.Sigmoid(r_um=100, s_max=1, k=1, k_attractant=0.3)
     lin_cfg = configs.Linear(r_um=100, s_max=1)
@@ -336,12 +418,12 @@ def main():
     sad_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     hot_cfg = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)
 
-    cfgs = [lin_cfg, sig_cfg, gs_cfg, quad_cfg, sad_cfg]
+    cfgs = [lin_cfg, sig_cfg, gs_cfg, quad_cfg, sad_cfg, hot_cfg]
     cfgs = [hot_cfg]
     for cfg in cfgs:
         env = build_env(cfg)
         fig, ax = plt.subplots(1, 1)
-        graphics.plot_env(env, ax)
+        graphics.plot_2d_env(env, ax)
         plt.show()
 
 

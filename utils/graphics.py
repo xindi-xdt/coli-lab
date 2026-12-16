@@ -180,8 +180,15 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
     fig.tight_layout()
     return fig
 
+def plot_1d_env(env, ax_env):
+    env_r = env.x
+    axis_values = np.linspace(-env_r, env_r, int(env_r * 2 + 1))
+    env_conc = env.get_s(axis_values)
+    ax_env.plot(axis_values, env_conc)
 
-def plot_env(env, ax_env, c_data=None, time=None):
+
+
+def plot_2d_env(env, ax_env, c_data=None, time=None):
     """
     :param env:
     :param ax_env:
@@ -250,9 +257,6 @@ def plot_env(env, ax_env, c_data=None, time=None):
     )
     ax_env.figure.colorbar(field, ax=ax_env, label='S')
 
-
-def rec_pop_chemotaxis(time, env, data):
-    return None
 
 
 def plot_phase_diagram(m_cfg: configs.MotorConfig, t_cfg=None, input_current=1.0):
@@ -347,17 +351,17 @@ def plot_chemotaxis(time, env, data):
     fig.tight_layout()
 
     fig_env, ax_env = plt.subplots(figsize=(6, 5))
-    plot_env(env, ax_env, data['c'], time=time)
+    plot_2d_env(env, ax_env, data['c'], time=time)
     fig_env.tight_layout()
 
-    return fig, fig_env
+    return {'chemo_t': fig, 'chemo_env': fig_env}
 
 
 def plot_autocorr_comparison(time, s_mean, correlations, *, windows=None):
     """Plot an attractant overview and labeled ACFs, shading optional time windows."""
     fig, (signal_ax, acf_ax) = plt.subplots(2, 1, figsize=(9, 6), layout='constrained')
     signal_ax.plot(time, s_mean)
-    signal_ax.set(xlabel='Time (s)', ylabel='Mean S', title='Population mean attractant')
+    signal_ax.set(xlabel='Time (s)', ylabel='Mean S', title='Population mean attractant', ylim=(0, 1))
 
     acf_ax.axhline(0, color='0.5', linewidth=0.8)
     for label, (lags, corr) in correlations.items():

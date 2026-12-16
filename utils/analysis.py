@@ -10,7 +10,7 @@ import scipy.stats as stats
 import seaborn as sns
 
 from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis
-from utils.graphics import plot_env, plot_phase_diagram, plot_chemotaxis
+from utils.graphics import plot_2d_env, plot_phase_diagram, plot_chemotaxis
 
 if __package__:
     from . import configs, environment, helper, interface, motor
@@ -209,7 +209,7 @@ def chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
     )
 
     fig_2d, ax_2d = plt.subplots(figsize=(7, 6))
-    plot_env(e, ax_2d, c_data)  # TODO: , time=time
+    plot_2d_env(e, ax_2d, c_data)  # TODO: , time=time
     fig_2d.suptitle('Chemotaxis response')
 
     fig_skim, ax_skim = plt.subplots(4, 1, sharex=True, figsize=(12, 9))
@@ -242,8 +242,8 @@ def chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
         if_cfg,
         r_cfg
     )
-    fig, fig_env = plot_chemotaxis(time, env, data)
-    return {'chemo_t': fig, 'chemo_env': fig_env}
+    figs = plot_chemotaxis(time, env, data)
+    return figs
 
 
 
@@ -355,7 +355,7 @@ def demo_pop_chemo(motor_config):
         time_config = configs.TimeConfig(t=60, dt=0.001, unit='s')
         bacteria_config = configs.BacteriaConfig(S_st=0.5, a_st=0.5)
         env_config = configs.EnvironmentConfig(r_um=i, s_max=1)
-        chemo_fig = pop_chemotaxis(bacteria_config, motor_config, env_config, time_config)
+        chemo_fig = chemotaxis(bacteria_config, motor_config, env_config, time_config)
         chemo_fig.show()
 
 

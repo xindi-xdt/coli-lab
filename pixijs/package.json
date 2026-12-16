@@ -1,0 +1,8 @@
+{
+  "name": "coli-lab-video",
+  "private": true,
+  "dependencies": {
+    "pixi.js": "8.22.0",
+    "puppeteer": "24.29.1"
+  }
+}

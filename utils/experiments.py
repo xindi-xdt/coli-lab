@@ -426,9 +426,11 @@ def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
 
     env = environment.build_env(e_cfg)
     N = p_cfg.n
-    if isinstance(if_cfg, configs.InterfaceConfig):
+    if isinstance(o_cfg, configs.BacteriaConfig):
         simulation = interface.EnvBacInterface(env=env, b_cfg=o_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
                                                p_cfg=p_cfg)
+    elif isinstance(o_cfg, configs.AdaptiveIntegrateFire):
+        simulation = interface.EnvAifInterface(env=env, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
     elif isinstance(if_cfg, configs.GdInterfaceConfig):
         simulation = interface.EnvGdInterface(env, o_cfg, if_cfg, t_cfg, p_cfg)
     else:

@@ -126,6 +126,27 @@ class Linear(EnvironmentConfig):
 
 
 @dataclass(kw_only=True)
+class Axial(EnvironmentConfig):
+    """S(x) = offset + slope * x - curvature * x² / 2, with x in µm."""
+
+    offset: float
+    slope: float = 0.0
+    curvature: float = 0.0
+
+
+@dataclass(kw_only=True)
+class SpikeAndSlab(EnvironmentConfig):
+    """Two peaks centred on the x axis. Heights are absolute concentrations."""
+
+    base: float
+    local_x: float
+    local_radius: float
+    local_height: float
+    global_x: float
+    global_radius: float
+
+
+@dataclass(kw_only=True)
 class Gaussian(EnvironmentConfig):
     width: float  # Standard deviation as a fraction of the environment radius.
 

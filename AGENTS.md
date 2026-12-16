@@ -1,37 +1,42 @@
 # Agent guide router
 
-
 ## Introduction to this project
 
-Project assesses the properties of a bacteria-inspired optimizer. The bacteria optimizer looks for the location with the 
-highest attractant S (or lowest repellent). It solves a gradient ascent problem for attractant, and descent for 
+report/report.md is in paper style. Agent will write and critique the paper. The goal is to have a first draft of the
+methods and results section. Create reuseable methods in utils/ for the experiments, and tell the user.
+
+Project assesses the properties of a bacteria-inspired optimizer. The bacteria optimizer looks for the location with the
+highest attractant S (or lowest repellent). It solves a gradient ascent problem for attractant, and descent for
 repellent.
 
 Folder utils/ contains most reusable functions and should be called by experiments/<num>/run.py
-- optimizer.py, class Bacteria performs chemotaxis control, and class GradientDescent is a comparison.
-- motor.py simulates the bacterium's motor
 
+- optimizer.py, class AdaptiveIntegrateFire performs bacteria-inspired optimization, and class GradientDescent is a
+  comparison. Class Bacteria is classical chemotaxis control (not priority)
 
 If AGENTS.md section "Repository structure" out of date with project, update and tell user.
 
-
 ## Command line terms
-- Run `python3 experiments/new.py` from the repository root to create the next numbered experiment from `experiments/template/`. Pass a number, as in `python3 experiments/new.py 12`, to create `experiments/012/`.
+
+- Run `python3 experiments/new.py` from the repository root to create the next numbered experiment from
+  `experiments/template/`. Pass a number, as in `python3 experiments/new.py 12`, to create `experiments/012/`.
 - "Files in 001" means files in experiments/001/, extrapolate to other numbers.
-- "Debug": 
+- "Debug":
 
 ## Terms
-- "neuron", "motor" are used interchangeably. Both refer to utils/motor.py classes. This is because the bacteria motor is modeled using conventional neuron models.
+
+- "neuron", "motor" are used interchangeably. Both refer to utils/motor.py classes. This is because the bacteria motor
+  is modeled using conventional neuron models.
 - "Tumble" = "CW", "Run" = "CCW". The bacterium's motor turns clockwise (CW) when tumbling, and turns CCW when running.
 
-
-
 ## How to write code
+
 In-line TODO: concise, straightforward code.
 
 Large task from Codex user input: code like you are teaching a college student to maintain their project in a clean,
 reusable, and testible manner.
-- Code can be easily read. 
+
+- Code can be easily read.
 - While code is correct, reduce complexity.
 - Use common abbreviations: fig, ax = plt.subplots
 
@@ -47,24 +52,32 @@ reusable, and testible manner.
 │   ├── 004/
 │   ├── 005/
 │   ├── 006/
+│   ├── 007/
+│   ├── 008/  # Smooth-field and spike-and-slab comparisons for the paper
+│   ├── 009/  # Population chemotaxis video
 │   ├── new.py  # Create a numbered experiment from the template
 │   └── template/
 ├── mkdocs.yml
-├── pixijs/   # For video generation
+├── pixijs/   # PixiJS renderer for experiment videos
 ├── pyproject.toml
+├── report/
+│   └── report.md  # Paper draft
 ├── tutorials/  # Tutorial Markdown files
 ├── utils/    # Reusable code
 │   ├── analyses.py
-│   ├── optimizer.py
+│   ├── analysis.py
 │   ├── configs.py
 │   ├── environment.py
 │   ├── experiments.py
+│   ├── graphics.py
 │   ├── helper.py
 │   ├── interface.py
 │   ├── motor.py
-│   ├── graphics.py
 │   ├── old-code-dump
-│   └── test.py
+│   ├── optimizer.py
+│   ├── search.py  # Initial conditions, constant-input response and spatial moments
+│   ├── test.py
+│   └── video.py  # Render recorded chemotaxis simulations as MP4
 └── uv.lock
 ```
 
@@ -72,9 +85,10 @@ A new experiment uses the next sequential number by default. It starts with the 
 
 ```text
 .
-└── 007/
+└── 010/
     ├── run.py      # Simulation code
-    ├── artifacts/  # Generated figures
+    ├── run.ipynb   # Interactive notebook
+    ├── artifacts/  # Generated figures and videos
     └── data/       # Experiment data
 ```
 
