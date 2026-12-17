@@ -3,6 +3,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+from utils.configs import DotAndSlab
 from utils.helper import cart_to_pol, pol_to_cart
 
 if __package__:
@@ -28,7 +29,7 @@ def build_env(config: configs.EnvironmentConfig):
     elif isinstance(config, configs.Hotpot):
         env = Hotpot(config)
     elif isinstance(config, configs.Linear):
-        env = OneDimension(config)
+        env = Linear(config)
     elif isinstance(config, configs.Axial):
         env = Axial(config)
     elif isinstance(config, configs.SpikeAndSlab):
@@ -39,6 +40,8 @@ def build_env(config: configs.EnvironmentConfig):
         env = Quadratic(config)
     elif isinstance(config, configs.Saddle):
         env = Saddle(config)
+    elif isinstance(config, configs.DotAndSlab):
+        env = DotAndSlab(config)
     else:
         raise ValueError(f"Unsupported environment config: {type(config).__name__}")
     return env
@@ -262,6 +265,19 @@ class SpikeAndSlab(Circle):
             grad[1] += factor * y
         return grad
 
+class DotAndSlab(Circle):
+    def __init__(self, config: configs.DotAndSlab):
+        super().__init__(config)
+        self.name = 'Dot and slab'
+
+    def _get_s(self, xy: np.ndarray):
+        rho = get_rho(xy)
+
+        frac_r = rho / self.r
+
+        return (frac_r <= 0.1).astype(float)
+
+
 
 class Gaussian(Circle):
     """A radial Gaussian whose standard deviation is ``k * radius``."""
@@ -426,9 +442,10 @@ def main():
     quad_cfg = configs.Quadratic(r_um=100, s_max=1)
     sad_cfg = configs.Saddle(r_um=100, s_max=1, k=0.5)
     hot_cfg = configs.Hotpot(r_um=100, s_max=1, k=1, k_attractant=0.3)
+    dot_slab_cfg = configs.DotAndSlab(r_um=50, s_max=1)
 
     cfgs = [lin_cfg, sig_cfg, gs_cfg, quad_cfg, sad_cfg, hot_cfg]
-    cfgs = [hot_cfg]
+    cfgs = [dot_slab_cfg]
     for cfg in cfgs:
         env = build_env(cfg)
         fig, ax = plt.subplots(1, 1)

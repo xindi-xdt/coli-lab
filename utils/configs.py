@@ -124,6 +124,9 @@ class Hotpot(EnvironmentConfig):
 class Linear(EnvironmentConfig):
     pass
 
+@dataclass(kw_only=True)
+class DotAndSlab(EnvironmentConfig):
+    pass
 
 @dataclass(kw_only=True)
 class Axial(EnvironmentConfig):

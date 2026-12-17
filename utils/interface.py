@@ -114,7 +114,7 @@ class Interface2D(Interface):
             c[1] = -np.pi * 3 / 4
             return pol_to_cart(c), hd
         else:
-            r_random = np.random.uniform(-r, r, (self.N,))
+            r_random = r * np.sqrt(np.random.uniform(0, 1, self.N))
             theta_random = np.random.uniform(-np.pi, np.pi, (self.N,))
             c[0] = r_random
             c[1] = theta_random
