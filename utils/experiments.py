@@ -364,7 +364,7 @@ def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg, *, p_cfg=None):
     if p_cfg is None:
         p_cfg = configs.PopulationConfig(n=1)
 
-    sim = interface.EnvAifInterface(env=e, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+    sim = interface.EnvAifInterface2D(env=e, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
 
     n = p_cfg.n
     cw_data = np.zeros((steps, n), dtype=bool)
@@ -388,7 +388,7 @@ def run_chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
     p_cfg = configs.PopulationConfig(n=1)
 
-    simulation = interface.EnvBacInterface(
+    simulation = interface.EnvBacInterface2D(
         env=e, b_cfg=b_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg, p_cfg=p_cfg
     )
     s_data = np.zeros((steps, 1))
@@ -410,14 +410,6 @@ def run_chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
 def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     """
-
-    :param p_cfg:
-    :param o_cfg:
-    :param m_cfg:
-    :param e_cfg:
-    :param t_cfg:
-    :param if_cfg:
-    :param r_cfg: record config
     :return: time, env, data
     """
     np.random.seed(0)
@@ -427,12 +419,12 @@ def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     env = environment.build_env(e_cfg)
     N = p_cfg.n
     if isinstance(o_cfg, configs.BacteriaConfig):
-        simulation = interface.EnvBacInterface(env=env, b_cfg=o_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
-                                               p_cfg=p_cfg)
+        simulation = interface.EnvBacInterface2D(env=env, b_cfg=o_cfg, if_cfg=if_cfg, m_cfg=m_cfg, t_cfg=t_cfg,
+                                                 p_cfg=p_cfg)
     elif isinstance(o_cfg, configs.AdaptiveIntegrateFire):
-        simulation = interface.EnvAifInterface(env=env, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
+        simulation = interface.EnvAifInterface2D(env=env, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
     elif isinstance(if_cfg, configs.GdInterfaceConfig):
-        simulation = interface.EnvGdInterface(env, o_cfg, if_cfg, t_cfg, p_cfg)
+        simulation = interface.EnvGdInterface2D(env, o_cfg, if_cfg, t_cfg, p_cfg)
     else:
         raise NotImplementedError
 
@@ -443,7 +435,6 @@ def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     elif rec_type == 'mean':
         s_data = np.zeros((steps_rec,))
 
-    # s_data = np.zeros((steps_rec, ))
     c_data = np.zeros((steps_rec, 2, N))
     cw_data = np.zeros((steps_rec, N), dtype=bool)
 
@@ -501,7 +492,7 @@ def sample_pop_attractant(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, sample_step
 
     np.random.seed(0)
     env = environment.build_env(e_cfg)
-    simulation = interface.EnvBacInterface(env, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg)
+    simulation = interface.EnvBacInterface2D(env, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg)
     s_mean = np.empty(sample_steps.size)
 
     previous_step = 0

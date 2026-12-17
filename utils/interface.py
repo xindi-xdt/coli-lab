@@ -3,18 +3,84 @@ import numpy as np
 from . import optimizer, environment, configs
 from .helper import cart_to_pol, pol_to_cart
 
-
 class Interface:
-    def __init__(self,
-                 env: environment.Environment,
-                 if_cfg: configs.InterfaceConfig,
-                 t_cfg: configs.TimeConfig,
-                 p_cfg: configs.PopulationConfig):
+    def __init__(self, env, if_cfg, t_cfg, p_cfg=None):
         self.config = if_cfg
         self.N = p_cfg.n if p_cfg is not None else 1
         self.env = env
         self.unit = t_cfg.unit
         self.dt = t_cfg.dt
+        self.rng = np.random.default_rng(seed=0)
+
+
+    def get_data(self):
+        raise NotImplementedError
+
+    def get_s(self):
+        raise NotImplementedError
+
+    def bound(self):
+        raise NotImplementedError
+
+
+class Interface1D(Interface):
+    def __init__(self, env: environment.OneDimension, b_cfg, m_cfg, if_cfg, t_cfg, p_cfg=None):
+        super().__init__(env, if_cfg, t_cfg, p_cfg)
+        self.agent_x = np.array([np.nan])
+        self.agent_hd = np.array([np.nan])
+
+        dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
+        self.speed = self.config.speed_um_per_s * dt_seconds
+
+        # Initialize
+        self.agent_x = np.zeros((self.N,), dtype=float)
+        self.agent_hd = self.rng.choice([-1, 1], size=self.N, p=[0.5, 0.5])
+        s0 = self.get_s()
+        self.agent = optimizer.assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg)
+        self.agent._initialize(s0)
+
+        self.tumble_memory = np.zeros((self.N,), dtype=bool)
+
+    def get_data(self):
+        return self.get_s(), self.agent_x.copy()
+
+    def get_s(self):
+        return self.env.get_s(self.agent_x)
+
+    def bound(self):
+        self.agent_x = np.clip(self.agent_x, 0, self.env.x)
+
+    def step(self):
+        self.agent.step(self.get_s())
+
+        agent_cw = self.agent.get_cw()
+
+        # For those that are not tumbling, move along head_dir at v=self.speed.
+        head_dir = self.agent_hd[~agent_cw]
+        self.agent_x[~agent_cw] += head_dir * self.speed
+
+        # Environment enforces spatial constraints
+        self.bound()
+
+        # Find the ones that just started a tumble: now cw, prev ccw, flip the head direction
+        cw_start = agent_cw * (~self.tumble_memory)
+        n_start = cw_start.sum()
+        hd = self.rng.choice([-1, 1], size=n_start, p=[0.5, 0.5])
+        self.agent_hd[cw_start] = self.agent_hd[cw_start] * hd
+
+
+        # Update memory
+        self.tumble_memory = agent_cw.copy()
+
+        return self.get_data()
+
+class Interface2D(Interface):
+    def __init__(self,
+                 env: environment.TwoDimension,
+                 if_cfg: configs.InterfaceConfig,
+                 t_cfg: configs.TimeConfig,
+                 p_cfg: configs.PopulationConfig):
+        super().__init__(env, if_cfg, t_cfg, p_cfg)
 
         self.agent_xy = np.array([np.nan])  # TODO
 
@@ -56,8 +122,8 @@ class Interface:
             return pol_to_cart(c), hd
 
 
-class EnvAifInterface(Interface):
-    def __init__(self, env: environment.Environment, o_cfg, if_cfg, t_cfg, p_cfg=None):
+class EnvAifInterface2D(Interface2D):
+    def __init__(self, env: environment.TwoDimension, o_cfg, if_cfg, t_cfg, p_cfg=None):
         super().__init__(env, if_cfg, t_cfg, p_cfg)
 
         dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
@@ -68,7 +134,6 @@ class EnvAifInterface(Interface):
         self.agent = optimizer.assemble_optimizer(p_cfg, o_cfg, None, t_cfg)
 
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
-        self.rng = np.random.default_rng(seed=0)
 
     def step(self):
         self.agent.step(-(self.get_s() - 0.5) * 2)
@@ -92,15 +157,14 @@ class EnvAifInterface(Interface):
         return s, self.agent_xy.copy()
 
 
-class EnvBacInterface(Interface):
-    def __init__(self, env: environment.Environment, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg=None):
+class EnvBacInterface2D(Interface2D):
+    def __init__(self, env: environment.TwoDimension, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg=None):
         """
         Default: angle_increment = 20 rad/s, speed = 25 um/s
 
         """
         super().__init__(env, if_cfg, t_cfg, p_cfg)
 
-        rad = self.config.angle_rad_per_s
         speed = self.config.speed_um_per_s
         if self.unit == 's':
             # self.d_theta = np.ones(self.N, dtype=np.float64) * rad * self.dt
@@ -119,7 +183,6 @@ class EnvBacInterface(Interface):
         self.agent = b
 
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
-        self.rng = np.random.default_rng(seed=0)
 
     def step(self):
         """Advance the simulation and return the new attractant and positions."""
@@ -158,22 +221,12 @@ class EnvBacInterface(Interface):
         # self.agent_hd[cw_start] += hd_abs * hd_sign # V2
         self.agent_hd[cw_start] %= 2 * np.pi
 
-        # V1: Angle correlates to tumble duration (not used)
-        # if self.config.random_hd_sign:
-        #     # Tumble memory
-        #     # Find the ones that ended a tumble: now ccw, prev cw
-        #     cw_end = ~agent_cw * self.tumble_memory
-        #
-        #     # For the ones that ended a tumble, update d_theta (default: + / ccw)
-        #     n_cw_end = cw_end.sum()
-        #     self.d_theta[cw_end] = self.d_theta[cw_end] * self.rng.choice([-1, 1], size=n_cw_end)
-
         # Update memory
         self.tumble_memory = agent_cw.copy()
 
 
-class EnvGdInterface(Interface):
-    def __init__(self, env: environment.Environment, o_cfg, if_cfg, t_cfg, p_cfg=None):
+class EnvGdInterface2D(Interface2D):
+    def __init__(self, env: environment.TwoDimension, o_cfg, if_cfg, t_cfg, p_cfg=None):
         """
 
         :param env:
@@ -192,7 +245,6 @@ class EnvGdInterface(Interface):
         self.agent = gd
 
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
-        self.rng = np.random.default_rng()
         self.turn_cw = self.rng.integers(0, 2, size=self.N, dtype=bool)
 
     def step(self):

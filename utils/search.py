@@ -40,7 +40,7 @@ def start_aif(env, cfg, clock, xy, *, speed, seed):
     motion = configs.InterfaceConfig(
         random_c0=False, speed_um_per_s=speed, angle_rad_per_s=0, random_hd_sign=False,
     )
-    sim = interface.EnvAifInterface(env, cfg, motion, clock, pop)
+    sim = interface.EnvAifInterface2D(env, cfg, motion, clock, pop)
     sim.agent_xy[:] = xy
     sim.rng = np.random.default_rng(seed)
     sim.agent_hd[:] = sim.rng.uniform(-np.pi, np.pi, pop.n)
@@ -55,7 +55,7 @@ def start_gradient(env, cfg, clock, xy):
     """Start deterministic gradient trials at the given (2, n) positions."""
     pop = configs.PopulationConfig(n=xy.shape[1])
     motion = configs.GdInterfaceConfig(random_c0=False)
-    sim = interface.EnvGdInterface(env, cfg, motion, clock, pop)
+    sim = interface.EnvGdInterface2D(env, cfg, motion, clock, pop)
     sim.agent_xy[:] = xy
     return sim
 

@@ -96,10 +96,7 @@ class Slope(OneDimension):
 
     def _get_s(self, x: np.ndarray):
         frac_x = x / self.x
-        return 1 - frac_x
-
-    def plot_env(self):
-        self._plot_env(self._get_s)
+        return frac_x
 
 
 class Slab(OneDimension):
@@ -108,7 +105,7 @@ class Slab(OneDimension):
         self.name = 'Slab'
 
     def _get_s(self, x: np.ndarray):
-        return 0.5
+        return np.full_like(x, 0.5, dtype=float)
 
 
 class SlopeSlab(OneDimension):
@@ -117,10 +114,7 @@ class SlopeSlab(OneDimension):
         self.name = 'Slopeslab'
 
     def _get_s(self, x: np.ndarray):
-        frac_x = x / self.x
-        if frac_x > 0.5:
-            return frac_x
-        return 0.5
+        return np.maximum(x / self.x, 0.5)
 
 
 class Jump(OneDimension):
@@ -129,11 +123,26 @@ class Jump(OneDimension):
         self.name = 'Jump'
 
     def _get_s(self, x: np.ndarray):
-        frac_x = x / self.x
-        if frac_x > 0.5:
-            return 1
-        return 0.5
+        return np.where(x / self.x > 0.75, 1.0, 0.5)
 
+class Dot(OneDimension):
+    def __init__(self, ):
+        super().__init__()
+        self.name = 'Dot'
+
+    def _get_s(self, x: np.ndarray):
+        """Triangular peak centered at 50% of the domain, zero outside 40–60%."""
+        frac_x = x / self.x
+        return np.where((frac_x >= 0.45) & (frac_x <= 0.55), 1.0, 0)
+
+class SpikeSlab(OneDimension):
+    def __init__(self, ):
+        super().__init__()
+        self.name = 'SpikeSlab'
+
+    def _get_s(self, x: np.ndarray):
+        frac_x = x / self.x
+        return np.interp(frac_x, [0.3, 0.5, 0.7], [0.0, 1, 0.0])
 
 class TwoDimension(Environment):
     def __init__(self, config):

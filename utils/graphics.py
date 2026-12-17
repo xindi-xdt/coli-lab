@@ -1,23 +1,23 @@
 import json
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib import pyplot as plt
 
-from utils import configs, helper, motor
-from utils.helper import get_tumble_count
+from utils import motor
 
 if __package__:
     from . import configs, helper
 else:
     import sys
+
     project_root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(project_root))
     from utils import (
         configs,
         helper,
     )
+
 
 def _one_second_sample_indices(time: np.ndarray) -> np.ndarray:
     """Return indices nearest to one-second intervals in a time array."""
@@ -37,6 +37,7 @@ def _one_second_sample_indices(time: np.ndarray) -> np.ndarray:
 
     return np.unique(indices)
 
+
 def hill(s, k, n):
     return 1 / (1 + (s / k) ** n)
 
@@ -47,7 +48,6 @@ def plot_stuff(x, data, plot_cfg, ax):
         ax[p].plot(x[p], data[p], label=plot_cfg.labels[p])
     ax.plot()
     return ax
-
 
 
 def plot_hill(bac_cfg):
@@ -85,6 +85,7 @@ def plot_hill(bac_cfg):
     ax.set(xlabel='S', ylabel='i', title=r'Hill Curve: S inhibits i')
     ax.legend()
     plt.show()
+
 
 def plot_cw(time, cw_data, ax, title=None):
     ax.plot(time, cw_data)
@@ -151,10 +152,10 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
         raise NotImplementedError
     fig, ax = plt.subplots(1, 3, sharex=True, figsize=(12, 4))
     for i, label in zip(selected_indices, labels):
-        ax[0].plot(speeds, metrics['sd'][i], marker='o', label=label, color=colors[i+batch_num])
+        ax[0].plot(speeds, metrics['sd'][i], marker='o', label=label, color=colors[i + batch_num])
         ax[1].plot(
-            speeds, metrics['plateau'][i], marker='o', label=label, color=colors[i+batch_num])
-        ax[2].plot(speeds, metrics['rate'][i], marker='o', label=label, color=colors[i+batch_num])
+            speeds, metrics['plateau'][i], marker='o', label=label, color=colors[i + batch_num])
+        ax[2].plot(speeds, metrics['rate'][i], marker='o', label=label, color=colors[i + batch_num])
 
     ax[0].set(ylabel='SD', title='SD from last 5 s', ylim=(0, 0.6))
     ax[1].set(ylabel='Mean', title='Mean from last 5 s', ylim=(0, 1))
@@ -170,7 +171,7 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
             title += ' for speeds > 5 μm/s'
     fig.suptitle(title)
 
-    xlabel = r'Bacteria speed ($\mu m/s$)' if x_name=='speed' else 'i_st'
+    xlabel = r'Bacteria speed ($\mu m/s$)' if x_name == 'speed' else 'i_st'
 
     for axis in ax.flat:
         axis.legend(loc='upper right', frameon=False, fontsize=10)
@@ -180,12 +181,17 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
     fig.tight_layout()
     return fig
 
-def plot_1d_env(env, ax_env):
-    env_r = env.x
-    axis_values = np.linspace(-env_r, env_r, int(env_r * 2 + 1))
-    env_conc = env.get_s(axis_values)
-    ax_env.plot(axis_values, env_conc)
 
+def plot_1d_env(env, ax_env, dash=False):
+    env_r = env.x
+    axis_values = np.linspace(0, env_r, env_r * 10 + 1)
+    env_conc = env.get_s(axis_values)
+    if dash:
+        ls = '--'
+    else:
+        ls = None
+    ax_env.plot(axis_values, env_conc, linestyle=ls, label='S(x)')
+    ax_env.set(ylim=(-0.05, 1.05))
 
 
 def plot_2d_env(env, ax_env, c_data=None, time=None):
@@ -256,7 +262,6 @@ def plot_2d_env(env, ax_env, c_data=None, time=None):
         aspect='equal',
     )
     ax_env.figure.colorbar(field, ax=ax_env, label='S')
-
 
 
 def plot_phase_diagram(m_cfg: configs.MotorConfig, t_cfg=None, input_current=1.0):
@@ -544,7 +549,7 @@ def _plot_cw(time, cw_data, ax):
         ylabel='P(tumble)',
         title='Tumble probability',
         ylim=(-0.05, 1.05),
-        label = 'Mean P(tumble)'
+        label='Mean P(tumble)'
     )
     ax.grid(alpha=0.3)
 

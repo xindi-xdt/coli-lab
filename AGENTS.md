@@ -2,12 +2,14 @@
 
 ## Introduction to this project
 
-report/report.md is in paper style. Agent will write and critique the paper. The goal is to have a first draft of the
-methods and results section. Create reuseable methods in utils/ for the experiments, and tell the user.
+Create reuseable methods in utils/ for the experiments, and tell the user.
 
 Project assesses the properties of a bacteria-inspired optimizer. The bacteria optimizer looks for the location with the
 highest attractant S (or lowest repellent). It solves a gradient ascent problem for attractant, and descent for
 repellent.
+
+report/report.md is in paper style. Agent will write and critique the paper. The goal is to have a first draft of the
+methods and results section.
 
 Folder utils/ contains most reusable functions and should be called by experiments/<num>/run.py
 
