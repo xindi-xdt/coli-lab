@@ -59,8 +59,8 @@ def _frames(time, data):
     }
 
 
-def chemotaxis(time, env, data, *, output_dir='artifacts'):
-    """Save chemotaxis.mp4 from run_chemotaxis output and return its path.
+def chemotaxis(time, env, data, *, output_dir='artifacts', filename='chemotaxis.mp4'):
+    """Save an MP4 from run_chemotaxis output and return its path.
 
     Supply time in seconds and record with metric=None. Requires Node.js, FFmpeg
     and a one-time `npm ci --prefix pixijs` from the repository root.
@@ -80,7 +80,7 @@ def chemotaxis(time, env, data, *, output_dir='artifacts'):
         'sMax': env.s_max,
         'scale': _field_image(np.linspace(0, env.s_max, 256)[None, :], env.s_max),
     }
-    output = Path(output_dir) / 'chemotaxis.mp4'
+    output = Path(output_dir) / filename
     output.parent.mkdir(parents=True, exist_ok=True)
     # Keep the previous movie intact if rendering or encoding fails.
     with TemporaryDirectory(dir=output.parent) as tmp:
