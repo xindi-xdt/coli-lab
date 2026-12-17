@@ -107,7 +107,7 @@ class Interface2D(Interface):
         c = np.zeros((2, self.N))
         hd = np.zeros(self.N, )
 
-        k_out = 0.7
+        k_out = 0.3
 
         if not self.config.random_c0:
             c[0] = k_out * r
