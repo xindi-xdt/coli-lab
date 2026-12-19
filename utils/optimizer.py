@@ -78,7 +78,7 @@ class AdaptiveIntegrateFire(Optimizer):
     def grad(self, s):
         I_b = self.o_cfg.I_b
         k = self.o_cfg.k
-        tau_m = self.o_cfg.tau_m
+        tau_m = self.o_cfg.tau_v
         b = self.o_cfg.b
         f_target = self.o_cfg.f_target
 

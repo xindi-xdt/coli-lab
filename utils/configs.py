@@ -65,7 +65,7 @@ class OptimizerConfig:
 
 @dataclass(kw_only=True)
 class AdaptiveIntegrateFire(OptimizerConfig):
-    tau_m: float = 0.2
+    tau_v: float = 0.2
     b: float = 0.08
     k: float = 0.164832720
     I_b: float = 1.334271451
