@@ -1,0 +1,41 @@
+# coli-lab
+
+This project tests how a bacteria-inspired optimizer uses runs and tumbles to find
+attractant peaks and compares its search behavior with gradient descent.
+
+## Project structure
+
+```text
+.
+├── experiments/       # Numbered simulations, analyses, and outputs
+│   ├── 001/           # Motor phase portraits, firing rates, tumble bias, chemotaxis
+│   ├── 002/           # Leaky integrate-and-fire dynamics, population chemotaxis
+│   ├── 003/           # Motor tuning, stimulus response, attractant field shapes
+│   ├── 004/           # Swimming speed sweeps, population performance across fields
+│   ├── 005/           # Speed sweeps, steady-state input sweeps, performance plateaus
+│   ├── 006/           # Bootstrap estimates, attractant autocorrelation, adaptive integrate-and-fire trajectories
+│   ├── 007/           # Gradient descent, learning rates, target firing rates
+│   ├── 008/           # Smooth-field optimization, two-peak search, optimizer comparisons
+│   ├── 009/           # Population chemotaxis video, sigmoid attractant field
+│   ├── new.py         # Creates the next numbered experiment from the template
+│   └── template/      # Starter script, notebook, and output folders
+├── pixijs/            # Renders recorded chemotaxis trajectories as video frames
+├── report/            # Contains the paper draft with figures from experiment 008
+├── tutorials/         # Explains navigation, motor models, statistics, and optimization
+│   └── assets/        # Stores figures used in the tutorials
+└── utils/             # Provides shared optimizers, motors, fields, simulation runners, and analysis tools
+```
+
+## Experiment layout
+
+Run `python3 experiments/new.py` from the project root to create the next experiment.
+
+```text
+experiments/NNN/
+├── run.py             # Defines the simulations and analyses
+├── run.ipynb          # Supports interactive exploration
+├── artifacts/         # Stores generated plots and videos
+└── data/              # Stores simulation records and numerical results
+```
+
+Some experiments also include a short report in `report.md`.

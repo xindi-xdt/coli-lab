@@ -46,6 +46,7 @@ reusable, and testible manner.
 
 ```text
 .
+├── .README  # Project and experiment guide
 ├── AGENTS.md
 ├── experiments/  # Experiment folders in order 001, 002, ...
 │   ├── 001/
@@ -64,7 +65,8 @@ reusable, and testible manner.
 ├── pyproject.toml
 ├── report/
 │   └── report.md  # Paper draft
-├── tutorials/  # Tutorial Markdown files
+├── tutorials/  # Tutorial Markdown files and notebooks
+│   └── assets/  # Tutorial figures
 ├── utils/    # Reusable code
 │   ├── analysis.py
 │   ├── configs.py
