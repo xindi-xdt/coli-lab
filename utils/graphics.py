@@ -381,6 +381,36 @@ def plot_autocorr_comparison(time, s_mean, correlations, *, windows=None):
     return fig
 
 
+def plot_freq_input(amps, data):
+    """Plot frequency, CW fraction, and estimated run and tumble times per cycle."""
+    freq = data['f']
+    p_tumble = data['p']
+    labels = data['labels']
+    t_run, t_tumble = helper.get_cycle_times(freq, p_tumble)
+    fig, ax = plt.subplots(1, 2, sharex=True, figsize=(11, 5))
+    time_ax = ax[1].twinx()
+    handles = []
+    for idx, label in enumerate(labels):
+        line, = ax[0].plot(amps[0], freq[idx], label=label, marker='o')
+        color = line.get_color()
+        prob, = ax[1].plot(amps[0], p_tumble[idx], 'o-', color=color, label=f'{label} P(tumble)')
+        run, = time_ax.plot(amps[0], t_run[idx], 's--', color=color, label=rf'{label} $t_{{run}}$')
+        tumble, = time_ax.plot(amps[0], t_tumble[idx], '^:', color=color, label=rf'{label} $t_{{tumble}}$')
+        handles.extend([prob, run, tumble])
+
+    ax[0].legend()
+    ax[1].legend(handles=handles, loc='upper center', bbox_to_anchor=(0.5, -0.16),
+                 ncol=3 if len(labels) == 1 else len(labels), frameon=False)
+    ax[0].set(xlabel='Input', ylabel='Frequency (Hz)', ylim=(0, max(1, np.ceil(np.max(freq)))))
+    ax[1].set(xlabel='Input', ylabel='P(tumble)', ylim=(0, max(0.1, np.ceil(np.max(p_tumble)*10)/10)))
+    time_ax.set(ylabel='Time per cycle (s)', ylim=(0, None))
+
+    ax[0].grid(alpha=0.3)
+    ax[1].grid(alpha=0.3)
+    fig.tight_layout()
+    return fig
+
+
 # def plot_frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
 #     """
 #     Frequency input curve.
@@ -449,44 +479,8 @@ def plot_autocorr_comparison(time, s_mean, correlations, *, windows=None):
 #     ax1[-1].set_xlabel(f'time ({unit})')
 #     fig1.suptitle('Motor output over time')
 #     fig1.tight_layout()
-#
-#     # 3. Plot Frequency = count / time
-#     freq = np.zeros(amp_steps)
-#     for i in range(amp_steps):
-#         freq[i] = get_tumble_count(cw_data[i])
-#     t_sec = None
-#     if unit == 's':
-#         t_sec = t
-#     elif unit == 'ms':
-#         t_sec = t / 1000
-#     freq = freq / t_sec
-#
-#     fig2, ax2 = plt.subplots()
-#     ax2.plot(amps, freq, marker='o')
-#     ax2.set(
-#         xlabel='input',
-#         ylabel='Hz',
-#         title='Tumble frequency',
-#     )
-#     # ax2.set_xticks(input_ticks)
-#     ax2.grid(alpha=0.3)
-#     fig2.tight_layout()
-#
-#     cw_bias = helper.get_cw_bias(cw_data, over='t')
-#
-#     fig3, ax3 = plt.subplots()
-#     ax3.plot(amps, cw_bias, marker='o')
-#     ax3.set(
-#         xlabel='input',
-#         ylabel='P(tumble)',
-#         title='Tumble probability',
-#         ylim=(-0.05, 1.05),
-#     )
-#     # ax3.set_xticks(input_ticks2)
-#     ax3.grid(alpha=0.3)
-#     fig3.tight_layout()
-#
-#     return fig0, fig1, fig2, fig3
+
+#     return fig0, fig1,
 
 
 def _plot_s(time, s_data, ax):

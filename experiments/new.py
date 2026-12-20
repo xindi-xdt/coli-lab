@@ -41,6 +41,10 @@ def main() -> None:
             dirs_exist_ok=True,
             ignore=shutil.ignore_patterns(".gitkeep", ".DS_Store", "__pycache__"),
         )
+        # Jupyter has no __file__, so supply the folder name when copying the notebook.
+        notebook = destination / "run.ipynb"
+        source = notebook.read_text(encoding="utf-8")
+        notebook.write_text(source.replace("__EXPERIMENT_NUMBER__", destination.name), encoding="utf-8")
     except OSError as error:
         shutil.rmtree(destination)
         parser.error(f"could not copy the experiment template: {error}")

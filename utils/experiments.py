@@ -5,47 +5,7 @@ from utils import configs, motor, helper, environment, interface, optimizer, gra
 from utils.helper import get_tumble_count
 
 
-# Input
-def step_input(base, amp, time_config):
-    pass
-
-
-def pulse_input(base, amp, time_config):
-    pass
-
-
-# Motor
-def motor_step_response():
-    pass
-
-
-def motor_ramp_response():
-    pass
-
-
-# Single bacteria
-def single_pulse_response():
-    pass
-
-
-def single_step_response():
-    pass
-
-
-# Bacteria population
-def population_pulse_response():
-    pass
-
-
-def population_step_response():
-    pass
-
-
 # Single bacteria + environment
-def chemotaxis():
-    pass
-
-
 def test_neuron_works(neuron_cfg, time_cfg=None, input_cfg=None):
     """
     Inject a constant input, observe behavior of v_m, and perhaps some other parameters.
@@ -271,7 +231,7 @@ def run_motor(m_cfg, i_cfg, t_cfg):
     return v_data, cw_data, vs_data
 
 
-def run_inputs(m_cfg, t_cfg, noise_i_cfg):
+def run_inputs(m_cfg, t_cfg, i_noise_cfg, r_cfg):
     """
     Frequency input curve.
     Gives a step input of magnitude 0 to 1, increment = 0.1.
@@ -284,7 +244,7 @@ def run_inputs(m_cfg, t_cfg, noise_i_cfg):
     2. Output oscillation frequency over input. One curve.
     """
     t = t_cfg.t
-    steps, time = helper.get_timestep(t_cfg)
+    steps, time = helper.get_timestep(t_cfg, r_cfg)
 
     amp_start = 0
     amp_stop = 1
@@ -297,8 +257,12 @@ def run_inputs(m_cfg, t_cfg, noise_i_cfg):
     ms_data = np.zeros((amp_steps, steps))
 
     for i in range(amp_steps):
-        noise_sd = noise_i_cfg.noise_sd
-        noise_type = noise_i_cfg.noise_type
+        if i_noise_cfg is None:
+            noise_sd = 0
+            noise_type = None
+        else:
+            noise_sd = i_noise_cfg.noise_sd
+            noise_type = i_noise_cfg.noise_type
         input_config = configs.InputConfig(start=0.1, base=0, amp=amps[i], noise_sd=noise_sd,
                                            noise_type=noise_type)  # TODO: fails for amp=[1,2]
         m_data[i], cw_data[i], ms_data[i] = run_motor(m_cfg, input_config, t_cfg)
@@ -472,6 +436,28 @@ def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
 
     return time, env, data
 
+def run_freq_input(t_cfg, r_cfg, m_cfg_list, i_noise_cfg):
+    inputs = np.zeros((1, 11), dtype=float)
+    freq_data = np.zeros((2, 11), dtype=float)
+    p_tumble_data = np.zeros_like(freq_data)
+    labels = []
+
+    for idx, m_cfg in enumerate(m_cfg_list):
+        inputs[0], freq_data[idx], p_tumble_data[idx] = run_inputs(
+            m_cfg, t_cfg, i_noise_cfg, r_cfg
+        )
+        label = m_cfg.name
+        labels.append(label)
+        # if isinstance(m_cfg, configs.FitzhughNagumo):
+        #     label = 'FN'
+        # elif isinstance(m_cfg, configs.LeakyIntegrateFire):
+        #     label = 'LIF'
+        # else:
+        #     raise NotImplementedError
+        # ax[0].plot(inputs[0], freq_data[idx], label=label, marker='o')
+        # ax[1].plot(inputs[0], p_tumble_data[idx], label=label, marker='o')
+    data = {'f': freq_data, 'p': p_tumble_data, 'labels': labels}
+    return inputs, data
 
 def sample_pop_attractant(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, sample_steps):
     """Return times and population mean attractant at selected integration steps.

@@ -1,0 +1,28 @@
+{
+  "i_noise_cfg": {
+    "base": 0,
+    "amp": 0,
+    "start": 0,
+    "end": 0,
+    "noise_sd": 0,
+    "noise_type": null
+  },
+  "fn_motor_cfg": {
+    "n": 1,
+    "tau_v": 0.0025,
+    "tau_w": 0.25,
+    "m": 3,
+    "k": 12,
+    "w0": -0.2,
+    "perturb": false
+  },
+  "lif_motor_cfg": {
+    "n": 1,
+    "k1": 7,
+    "k2": 25,
+    "reset": -2,
+    "v_threshold": 0,
+    "v_eqm": -1,
+    "vs_threshold": 0.05
+  }
+}

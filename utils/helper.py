@@ -135,6 +135,19 @@ def get_cw_bias(cw_data, over):
     return cw_bias
 
 
+def get_cycle_times(freq, p_tumble):
+    """Estimate CCW and CW seconds per cycle from frequency (Hz) and CW fraction.
+
+    Occupancy includes partial cycles at the observation boundaries. Without
+    a completed cycle, the per-cycle durations are undefined.
+    """
+    freq = np.asarray(freq, dtype=float)
+    p_tumble = np.asarray(p_tumble, dtype=float)
+    period = np.full_like(freq, np.nan)
+    np.divide(1.0, freq, out=period, where=freq > 0)
+    return (1 - p_tumble) * period, p_tumble * period
+
+
 def get_cw_data(m_data, m_cfg):
     if isinstance(m_cfg, configs.FitzhughNagumo):
         cw_data = m_data > 0  # A bool matrix

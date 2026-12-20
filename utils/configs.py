@@ -25,6 +25,7 @@ class MotorConfig:
 
 @dataclass(kw_only=True)
 class FitzhughNagumo(MotorConfig):
+    name = 'FN'
     tau_v: float
     tau_w: float
     # epsilon: float
@@ -43,6 +44,7 @@ class FixedLIF(MotorConfig):
 
 @dataclass(kw_only=True)
 class LeakyIntegrateFire(MotorConfig):
+    name = 'LIF'
     k1: float
     k2: float
     reset: float= -2

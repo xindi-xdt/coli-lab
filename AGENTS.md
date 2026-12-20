@@ -46,7 +46,7 @@ reusable, and testible manner.
 
 ```text
 .
-├── .README  # Project and experiment guide
+├── .README.md  # Project and experiment guide
 ├── AGENTS.md
 ├── experiments/  # Experiment folders in order 001, 002, ...
 │   ├── 001/
@@ -58,6 +58,7 @@ reusable, and testible manner.
 │   ├── 007/
 │   ├── 008/  # Smooth-field and spike-and-slab comparisons for the paper
 │   ├── 009/  # Population chemotaxis video
+│   ├── 010/
 │   ├── new.py  # Create a numbered experiment from the template
 │   └── template/
 ├── mkdocs.yml
@@ -88,7 +89,7 @@ A new experiment uses the next sequential number by default. It starts with the 
 
 ```text
 .
-└── 010/
+└── 011/
     ├── run.py      # Simulation code
     ├── run.ipynb   # Interactive notebook
     ├── artifacts/  # Generated figures and videos

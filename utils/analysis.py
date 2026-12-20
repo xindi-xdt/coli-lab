@@ -9,8 +9,8 @@ import pandas as pd
 import scipy.stats as stats
 import seaborn as sns
 
-from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis
-from utils.graphics import plot_2d_env, plot_phase_diagram, plot_chemotaxis
+from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis, run_freq_input
+from utils.graphics import plot_2d_env, plot_phase_diagram, plot_chemotaxis, plot_freq_input
 
 if __package__:
     from . import configs, environment, helper, interface, motor
@@ -79,9 +79,6 @@ def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
 
     return fig
 
-
-def _plot_trace(env, trace_data, ax_env, time=None):
-    pass
 
 
 def bcw_input_curve(m_cfg, t_cfg, i_cfg):
@@ -246,6 +243,12 @@ def chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     return figs
 
 
+def freq_input(t_cfg, r_cfg, m_cfg_list, i_noise_cfg=None):
+    amps, data = run_freq_input(t_cfg, r_cfg, m_cfg_list, i_noise_cfg)
+    fig = plot_freq_input(amps, data)
+    return fig, data
+
+
 
 ### Demo
 lif_motor_config = configs.FixedLIF(k=7, threshold=1, dur_fire=0.15, reset=-1)
@@ -270,7 +273,7 @@ def demo_freq_input_fn():
                                     noise_type=None)  # TODO: noise_sd=0.1 to 0.2
     # White noise
     # input_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0.005, noise_type='white')
-    fig0, fig1, fig2, fig3 = plot_frequency_input_curve(motor_config, time_config, input_cfg)
+    fig0, fig1, fig2, fig3 = plot_freq_input(motor_config, time_config, input_cfg)
     fig0.show()
     fig1.show()
     fig2.show()
@@ -285,7 +288,7 @@ def demo_freq_input_lif():
                                 noise_type='color')  # TODO: noise_sd=0.1 to 0.2
     # White noise
     # input_cfg = configs.InputConfig(start=0, base=0, amp=0, end=0, noise_sd=0.005, noise_type='white')
-    fig0, fig1, fig2, fig3 = plot_frequency_input_curve(m_cfg, t_cfg, i_cfg)
+    fig0, fig1, fig2, fig3 = plot_freq_input(m_cfg, t_cfg, i_cfg)
     fig0.show()
     fig1.show()
     fig2.show()

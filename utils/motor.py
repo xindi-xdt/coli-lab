@@ -173,18 +173,6 @@ class LeakyIntegrateFireMotor(Motor):
         return self.state[1].copy()
 
 
-class AdaptiveIntegrateFire(Motor):
-    def __init__(self, motor_config, time_config):
-        super().__init__(motor_config, time_config)
-        pass
-
-    def step(self, i, fetch=None):
-        pass
-
-    def grad(self, i, fetch):
-        pass
-
-
 class FitzhughNagumoMotor(Motor):
     """
     States (2,): v, w
