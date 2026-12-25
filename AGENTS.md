@@ -58,18 +58,22 @@ reusable, and testible manner.
 │   ├── 007/
 │   ├── 008/  # Smooth-field and spike-and-slab comparisons for the paper
 │   ├── 009/  # Population chemotaxis video
-│   ├── 010/
+│   ├── 010/  # Motor responses and controller adaptation
+│   │   └── papers/  # Reference papers for this experiment
+│   ├── 011/  # Bacteria + LIF drift, log sensitivity and sparse signaling
 │   ├── new.py  # Create a numbered experiment from the template
 │   └── template/
 ├── mkdocs.yml
 ├── pixijs/   # PixiJS renderer for experiment videos
 ├── pyproject.toml
 ├── report/
+│   ├── report-outline.docx  # Paper outline
 │   └── report.md  # Paper draft
 ├── tutorials/  # Tutorial Markdown files and notebooks
 │   └── assets/  # Tutorial figures
 ├── utils/    # Reusable code
 │   ├── analysis.py
+│   ├── chemotaxis.py  # Exponential ramps, adapted starts and motor event counts
 │   ├── configs.py
 │   ├── environment.py
 │   ├── experiments.py
@@ -89,7 +93,7 @@ A new experiment uses the next sequential number by default. It starts with the 
 
 ```text
 .
-└── 011/
+└── 012/
     ├── run.py      # Simulation code
     ├── run.ipynb   # Interactive notebook
     ├── artifacts/  # Generated figures and videos

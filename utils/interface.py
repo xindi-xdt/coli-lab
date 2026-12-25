@@ -65,7 +65,8 @@ class Interface1D(Interface):
         # Find the ones that just started a tumble: now cw, prev ccw, flip the head direction
         cw_start = agent_cw * (~self.tumble_memory)
         n_start = cw_start.sum()
-        hd = self.rng.choice([-1, 1], size=n_start, p=[0.5, 0.5])
+        # hd = self.rng.choice([-1, 1], size=n_start, p=[0.5, 0.5])
+        hd = -1 # When cw_start, hd direction flips.
         self.agent_hd[cw_start] = self.agent_hd[cw_start] * hd
 
 

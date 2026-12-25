@@ -279,32 +279,35 @@ def run_inputs(m_cfg, t_cfg, i_noise_cfg, r_cfg):
     return amps, freq, cw_bias
 
 
+def run_bacteria_traces(b_cfg, m_cfg, t_cfg, stimulus):
+    """Drive one Bacteria agent per column of a (time, agent) input array."""
+    stimulus = np.asarray(stimulus, dtype=float)
+    if stimulus.ndim != 2 or stimulus.shape[0] != helper.get_step(t_cfg):
+        raise ValueError('Expected one row per time sample, including t=0.')
+    if np.any(stimulus[0] <= 0):
+        raise ValueError('Each initial stimulus must be positive to initialize K.')
+
+    population = configs.PopulationConfig(n=stimulus.shape[1])
+    agents = optimizer.Bacteria(population, b_cfg, m_cfg, t_cfg)
+    agents._initialize(stimulus[0])
+    data = {'s': stimulus, 'k': np.empty_like(stimulus), 'i': np.empty_like(stimulus),
+            'm': np.full_like(stimulus, np.nan), 'cw': np.zeros_like(stimulus, dtype=bool)}
+    for j, sample in enumerate(stimulus):
+        if j:
+            agents.step(sample)
+        data['k'][j] = agents.get_k()
+        data['i'][j] = agents.get_i()
+        if m_cfg is not None:
+            data['m'][j] = agents.get_m()
+            data['cw'][j] = agents.get_cw()
+    return data
+
+
 def run_bacteria(b_cfg, m_cfg, t_cfg, i_cfg):
-    """
-    :param b_cfg:
-    :param m_cfg:
-    :param t_cfg:
-    :param i_cfg: noise to S, not motor input I
-    :return: v_data, cw_data, vs_data
-    """
-    steps = helper.get_step(t_cfg)
-
-    k_data = np.zeros(steps, )
-    i_data = np.zeros(steps, )
-    m_data = np.zeros(steps, )
-    b = optimizer.Bacterium(b_cfg, m_cfg, t_cfg)
-
-    arr_input = helper.get_input(i_cfg, t_cfg)
-    b._initialize(arr_input[0])
-
-    for i in range(steps):
-        b.step(arr_input[i])
-
-        k_data[i] = b.get_k()
-        i_data[i] = b.get_i()
-        m_data[i] = b.get_m()
-
-    return arr_input, k_data, i_data, m_data
+    """Return S, K, activity and motor voltage for one input trace."""
+    stimulus = helper.get_input(i_cfg, t_cfg)
+    data = run_bacteria_traces(b_cfg, m_cfg, t_cfg, stimulus[:, None])
+    return tuple(data[key][:, 0] for key in ('s', 'k', 'i', 'm'))
 
 
 def run_opt(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg):

@@ -93,16 +93,34 @@ class OneDimension(Environment):
 
 
 class Slope(OneDimension):
-    def __init__(self):
+    """ / """
+
+    def __init__(self, s0=0.0):
         super().__init__()
         self.name = 'Slope'
+        self.s0 = s0
 
     def _get_s(self, x: np.ndarray):
         frac_x = x / self.x
-        return frac_x
 
+
+        return self.s0 + frac_x * (1 - self.s0)
+
+class Exponential(OneDimension):
+
+    def __init__(self, s0=0.0):
+        super().__init__()
+        self.name = 'Exponential'
+        self.s0 = s0
+
+
+    def _get_s(self, x: np.ndarray):
+        frac_x = x / self.x
+        return self.s0 * 2 ** (frac_x)
 
 class Slab(OneDimension):
+    """ -- """
+
     def __init__(self, ):
         super().__init__()
         self.name = 'Slab'
@@ -112,6 +130,8 @@ class Slab(OneDimension):
 
 
 class SlopeSlab(OneDimension):
+    """ _/ """
+
     def __init__(self, ):
         super().__init__()
         self.name = 'Slopeslab'
@@ -121,6 +141,8 @@ class SlopeSlab(OneDimension):
 
 
 class Jump(OneDimension):
+    """ _- """
+
     def __init__(self, ):
         super().__init__()
         self.name = 'Jump'
@@ -128,7 +150,10 @@ class Jump(OneDimension):
     def _get_s(self, x: np.ndarray):
         return np.where(x / self.x > 0.75, 1.0, 0.5)
 
+
 class Dot(OneDimension):
+    """ _--_ """
+
     def __init__(self, ):
         super().__init__()
         self.name = 'Dot'
@@ -138,7 +163,10 @@ class Dot(OneDimension):
         frac_x = x / self.x
         return np.where((frac_x >= 0.45) & (frac_x <= 0.55), 1.0, 0)
 
+
 class SpikeSlab(OneDimension):
+    r""" _/\_ """
+
     def __init__(self, ):
         super().__init__()
         self.name = 'SpikeSlab'
@@ -146,6 +174,7 @@ class SpikeSlab(OneDimension):
     def _get_s(self, x: np.ndarray):
         frac_x = x / self.x
         return np.interp(frac_x, [0.3, 0.5, 0.7], [0.0, 1, 0.0])
+
 
 class TwoDimension(Environment):
     def __init__(self, config):
@@ -265,6 +294,7 @@ class SpikeAndSlab(Circle):
             grad[1] += factor * y
         return grad
 
+
 class DotAndSlab(Circle):
     def __init__(self, config: configs.DotAndSlab):
         super().__init__(config)
@@ -276,7 +306,6 @@ class DotAndSlab(Circle):
         frac_r = rho / self.r
 
         return (frac_r <= 0.1).astype(float)
-
 
 
 class Gaussian(Circle):

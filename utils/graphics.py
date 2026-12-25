@@ -183,15 +183,66 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
 
 
 def plot_1d_env(env, ax_env, dash=False):
-    env_r = env.x
-    axis_values = np.linspace(0, env_r, env_r * 10 + 1)
-    env_conc = env.get_s(axis_values)
-    if dash:
-        ls = '--'
-    else:
-        ls = None
-    ax_env.plot(axis_values, env_conc, linestyle=ls, label='S(x)')
+    """Plot a spatial profile and return the sampled positions and concentrations."""
+    x = np.linspace(0, env.x, int(env.x * 10) + 1)
+    s = env.get_s(x)
+    ax_env.plot(x, s, linestyle='--' if dash else '-', label='S(x)')
     ax_env.set(ylim=(-0.05, 1.05))
+    return x, s
+
+
+def plot_1d_traversals(envs, speeds):
+    """Show each field above its constant-speed traces from x=0 to the far edge."""
+    if any(v <= 0 for v in speeds):
+        raise ValueError('Traversal speeds must be positive.')
+
+    fig, ax = plt.subplots(2, len(envs), sharex='row', sharey=True, squeeze=False,
+                           figsize=(5 * len(envs), 6), layout='constrained')
+    for col, env in enumerate(envs):
+        spatial, temporal = ax[:, col]
+        x, s = plot_1d_env(env, spatial)
+        spatial.set(title=env.name, xlabel='Position (µm)')
+        for i, v in enumerate(speeds):
+            # Reuse the spatial samples at their arrival times, t = x / v.
+            temporal.plot(x / v, s, ls='--' if i % 2 else '-', label=f'{v:g} µm/s',
+                          marker='o', markevery=[-1], markersize=5)
+        temporal.set_xlabel('Time (s)')
+        temporal.legend(loc='lower right')
+        for panel in (spatial, temporal):
+            panel.grid(alpha=0.25)
+            panel.set_xlim(left=0)
+    ax[0, 0].set_ylabel('Attractant S(x)')
+    ax[1, 0].set_ylabel('Attractant S(t)')
+    return fig
+
+
+def plot_bacteria_traces(time, responses, speeds=None):
+    """Plot one column per input condition, optionally labeling traces by speed."""
+    rows = [('s', 'Attractant S'), ('k', 'Threshold K'), ('i', 'Activity i'),
+            ('m', 'LIF voltage M'), ('cw', 'Motor state')]
+    s_max = max(1, max(data['s'].max() for data in responses.values()))
+    fig, ax = plt.subplots(len(rows), len(responses), sharex=True, squeeze=False,
+                           figsize=(5.6 * len(responses), 9), layout='constrained')
+    for col, (name, data) in enumerate(responses.items()):
+        ax[0, col].set_title(name)
+        for row, (key, label) in enumerate(rows):
+            panel = ax[row, col]
+            for j, trace in enumerate(data[key].T):
+                label_text = f'{speeds[j]:g} µm/s' if speeds is not None else None
+                panel.plot(time, trace, ls='--' if j % 2 else '-',
+                           marker='o', markevery=[0], markersize=4, label=label_text)
+            if col == 0:
+                panel.set_ylabel(label)
+            panel.grid(alpha=0.2)
+            panel.ticklabel_format(axis='y', useOffset=False)
+        ax[0, col].set_ylim(-0.05 * s_max, 1.05 * s_max)
+        ax[2, col].set_ylim(-0.05, 1.05)
+        ax[-1, col].set_yticks([0, 1], labels=['Run', 'Tumble'])
+        ax[-1, col].set(xlabel='Time (s)', ylim=(-0.12, 1.12))
+    ax[0, 0].margins(x=0.01)
+    if speeds is not None:
+        ax[0, 0].legend(loc='lower right')
+    return fig
 
 
 def plot_2d_env(env, ax_env, c_data=None, time=None):

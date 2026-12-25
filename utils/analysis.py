@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -134,6 +135,106 @@ def bcw_input_curve(m_cfg, t_cfg, i_cfg):
     ax[1].grid(alpha=0.3)
     fig.tight_layout()
 
+    return fig
+
+
+def controller_decay_rate(b_cfg):
+    """Signed decay rate of a small activity error at constant, positive S."""
+    a = b_cfg.i_st
+    return b_cfg.c * b_cfg.n * a * (1 - a)
+
+
+def controller_step_area(controller, b_cfg, t_cfg, s0, s1, *, tolerance=1e-8):
+    """Integrate i_st - i until all parallel step responses return to the set point."""
+    s0, s1 = np.broadcast_arrays(np.asarray(s0, dtype=float), np.asarray(s1, dtype=float))
+    if not np.all(np.isfinite(s1) & (s1 > 0)):
+        raise ValueError('Final concentrations must be positive and finite.')
+    agents = controller(configs.PopulationConfig(n=s0.size), b_cfg, None, t_cfg)
+    agents._initialize(s0.ravel())
+    final = s1.ravel()
+    area = np.zeros(s0.size)
+    for _ in range(helper.get_step(t_cfg) - 1):
+        agents.step(final)
+        error = b_cfg.i_st - agents.get_i()
+        area += error * t_cfg.dt
+        if np.all(np.abs(error) < tolerance):
+            return area.reshape(s0.shape)
+    raise RuntimeError('The controller did not settle within the specified time.')
+
+
+def controller_step_error(b_cfg, t_cfg, stimulus):
+    """Return elapsed time and activity error from onset until the next input change."""
+    signal, _, activity, _ = run_bacteria(b_cfg, None, t_cfg, stimulus)
+    changes = np.flatnonzero(np.diff(signal)) + 1
+    if stimulus.noise_type is not None or not changes.size:
+        raise ValueError('Use a noise-free step or pulse with an initial baseline.')
+    start = changes[0]
+    stop = changes[1] if changes.size > 1 else len(signal)
+    error = activity[start:stop] - b_cfg.i_st
+    return np.arange(len(error)) * t_cfg.dt, error
+
+
+def e_folding_time(time, error):
+    """Interpolate the first decay to 1/e of the initial magnitude, or NaN if absent."""
+    magnitude = np.abs(error)
+    target = magnitude[0] / np.e
+    crossings = np.flatnonzero(magnitude <= target)
+    if target == 0 or not crossings.size:
+        return np.nan
+    j = crossings[0]
+    fraction = (magnitude[j - 1] - target) / (magnitude[j - 1] - magnitude[j])
+    return time[j - 1] - time[0] + fraction * (time[j] - time[j - 1])
+
+
+def _controller_pulse_limit(cfg, pulse, time):
+    """Analytical limiting activity for a positive, noise-free pulse at i_st = 0.5."""
+    if (cfg.i_st != 0.5 or pulse.noise_type is not None or
+            not 0 < pulse.base < pulse.amp or not 0 < pulse.start < pulse.end):
+        raise ValueError('Limits require i_st=0.5 and a noise-free upward pulse from a positive baseline.')
+
+    activity = np.full_like(time, 0.5, dtype=float)
+    # n=0 makes activity independent of S. Infinite c restores the set point
+    # immediately, apart from the two switching instants.
+    if cfg.n == 0 or np.isinf(cfg.c):
+        return activity
+
+    # Infinite n: log(K) moves at +/- c/2 until K reaches the stimulus.
+    # A short pulse ends before K can reach the upper level.
+    duration = pulse.end - pulse.start
+    if cfg.c > 0:
+        duration = min(duration, 2 * np.log(pulse.amp / pulse.base) / cfg.c)
+    activity[(time >= pulse.start) & (time < pulse.start + duration)] = 0
+    if cfg.c > 0:
+        activity[(time >= pulse.end) & (time < pulse.end + duration)] = 1
+    return activity
+
+
+def controller_pulse_response(b_cfg, t_cfg, pulse, *, n_values, c_values):
+    """Vary n and c separately. Use np.inf for the continuous-model limits."""
+    time = np.arange(helper.get_step(t_cfg)) * t_cfg.dt
+    fig, ax = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(11, 4), layout='constrained')
+    for panel, parameter, values, fixed in [
+        (ax[0], 'n', n_values, f'c = {b_cfg.c:g}'),
+        (ax[1], 'c', c_values, f'n = {b_cfg.n:g}'),
+    ]:
+        panel.axvspan(pulse.start, pulse.end, color='0.93')
+        panel.axhline(b_cfg.i_st, color='0.4', ls='--', lw=1)
+        for value in values:
+            cfg = replace(b_cfg, **{parameter: value})
+            if cfg.n == 0 or np.isinf(value):
+                activity = _controller_pulse_limit(cfg, pulse, time)
+            else:
+                _, _, activity, _ = run_bacteria(cfg, None, t_cfg, pulse)
+            if np.isinf(value):
+                panel.step(time, activity, where='post', ls='--', label=rf'${parameter} \to \infty$')
+            else:
+                panel.plot(time, activity, label=f'{parameter} = {value:g}')
+        panel.set(title=f'Vary {parameter} ({fixed})', xlabel=f'Time ({t_cfg.unit})',
+                  xlim=(0, t_cfg.t), ylim=(-0.04, 1.04))
+        panel.legend(loc='upper right', frameon=False)
+
+    ax[0].set_ylabel('Controller activity $i(t)$')
+    fig.suptitle(f'Stimulus S = {pulse.amp:g} during the shaded interval, {pulse.base:g} otherwise')
     return fig
 
 
