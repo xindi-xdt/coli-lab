@@ -1,17 +1,37 @@
+from copy import copy
+
 import numpy as np
 
 from . import optimizer, environment, configs
 from .helper import cart_to_pol, pol_to_cart
 
+
 class Interface:
-    def __init__(self, env, if_cfg, t_cfg, p_cfg=None):
+    def __init__(self, env, if_cfg, o_cfg, t_cfg, *, seed=0):
+        if isinstance(o_cfg, (configs.AIF1, configs.AIF2)):
+            minimum = env.s_min
+            if not np.isfinite(minimum) or minimum <= 0:
+                raise ValueError(
+                    f"{type(o_cfg).__name__} requires S > 0 everywhere. "
+                    f"{type(env).__name__} has s_min={minimum}."
+                )
+        if isinstance(if_cfg, configs.InterfaceConfig) and if_cfg.noise:
+            if not np.isfinite(if_cfg.noise_sd) or if_cfg.noise_sd < 0:
+                raise ValueError('noise_sd must be finite and nonnegative.')
         self.config = if_cfg
-        self.N = p_cfg.n if p_cfg is not None else 1
+        self.N = o_cfg.N
         self.env = env
         self.unit = t_cfg.unit
         self.dt = t_cfg.dt
-        self.rng = np.random.default_rng(seed=0)
+        self.rng = np.random.default_rng(seed)
 
+    def sense(self):
+        """Apply sensor noise and numerical bounds without changing the field."""
+        s = self.get_s()
+        if self.config.noise:
+            s = s + self.rng.normal(0, self.config.noise_sd, self.N)
+        # Even a completely empty field must yield a positive initialization.
+        return np.clip(s, self.env.S_BASE, max(self.env.S_BASE, self.env.s_max))
 
     def get_data(self):
         raise NotImplementedError
@@ -24,20 +44,18 @@ class Interface:
 
 
 class Interface1D(Interface):
-    def __init__(self, env: environment.OneDimension, b_cfg, m_cfg, if_cfg, t_cfg, p_cfg=None):
-        super().__init__(env, if_cfg, t_cfg, p_cfg)
-        self.agent_x = np.array([np.nan])
-        self.agent_hd = np.array([np.nan])
-
-        dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
-        self.speed = self.config.speed_um_per_s * dt_seconds
+    def __init__(self, env: environment.OneDimension, o_cfg, if_cfg, t_cfg,
+                 *, seed=0, x0=0.0):
+        super().__init__(env, if_cfg, o_cfg, t_cfg, seed=seed)
+        self.speed = self.config.speed_um_per_s * self.dt
 
         # Initialize
-        self.agent_x = np.zeros((self.N,), dtype=float)
+        if not 0 <= x0 <= env.r_um:
+            raise ValueError('x0 must be inside the 1D interval.')
+        self.agent_x = np.full(self.N, x0, dtype=float)
         self.agent_hd = self.rng.choice([-1, 1], size=self.N, p=[0.5, 0.5])
-        s0 = self.get_s()
-        self.agent = optimizer.assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg)
-        self.agent._initialize(s0)
+        self.agent = optimizer.assemble_optimizer(o_cfg, t_cfg)
+        self.agent._initialize(self.sense())
 
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
 
@@ -48,10 +66,11 @@ class Interface1D(Interface):
         return self.env.get_s(self.agent_x)
 
     def bound(self):
-        self.agent_x = np.clip(self.agent_x, 0, self.env.x)
+        self.agent_x = np.clip(self.agent_x, 0, self.env.r_um)
 
-    def step(self):
-        self.agent.step(self.get_s())
+    def advance(self):
+        """Move one step without copying positions for a recording."""
+        self.agent.step(self.sense())
 
         agent_cw = self.agent.get_cw()
 
@@ -63,25 +82,24 @@ class Interface1D(Interface):
         self.bound()
 
         # Find the ones that just started a tumble: now cw, prev ccw, flip the head direction
-        cw_start = agent_cw * (~self.tumble_memory)
-        n_start = cw_start.sum()
-        # hd = self.rng.choice([-1, 1], size=n_start, p=[0.5, 0.5])
-        hd = -1 # When cw_start, hd direction flips.
-        self.agent_hd[cw_start] = self.agent_hd[cw_start] * hd
-
-
-        # Update memory
+        cw_start = agent_cw & ~self.tumble_memory
+        n = cw_start.sum()
+        self.agent_hd[cw_start] *= self.rng.choice([-1, 1], size=n) # AGENT: DO NOT REMOVE
+        # self.agent_hd[cw_start] *= -1 # AGENT: DO NOT REMOVE
         self.tumble_memory = agent_cw.copy()
 
+    def step(self):
+        self.advance()
         return self.get_data()
+
 
 class Interface2D(Interface):
     def __init__(self,
                  env: environment.TwoDimension,
                  if_cfg: configs.InterfaceConfig,
-                 t_cfg: configs.TimeConfig,
-                 p_cfg: configs.PopulationConfig):
-        super().__init__(env, if_cfg, t_cfg, p_cfg)
+                 o_cfg: configs.OptimizerConfig,
+                 t_cfg: configs.TimeConfig):
+        super().__init__(env, if_cfg, o_cfg, t_cfg)
 
         self.agent_xy = np.array([np.nan])  # TODO
 
@@ -125,19 +143,23 @@ class Interface2D(Interface):
 
 class EnvAifInterface2D(Interface2D):
     def __init__(self, env: environment.TwoDimension, o_cfg, if_cfg, t_cfg, p_cfg=None):
-        super().__init__(env, if_cfg, t_cfg, p_cfg)
+        if p_cfg is not None:
+            o_cfg = copy(o_cfg)
+            o_cfg.N = p_cfg.n
+        super().__init__(env, if_cfg, o_cfg, t_cfg)
 
         dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
         self.speed = self.config.speed_um_per_s * dt_seconds
         # Initialize
         self.agent_xy, self.agent_hd = self._initialize()  # Agent xy coordinate, agent head orientation (rad)
 
-        self.agent = optimizer.assemble_optimizer(p_cfg, o_cfg, None, t_cfg)
+        self.agent = optimizer.assemble_optimizer(o_cfg, t_cfg)
+        self.agent._initialize(self.sense())
 
         self.tumble_memory = np.zeros((self.N,), dtype=bool)
 
     def step(self):
-        self.agent.step(-(self.get_s() - 0.5) * 2)
+        self.agent.step(self.sense())
         agent_cw = self.agent.get_cw()
 
         head_dir = self.agent_hd[~agent_cw]
@@ -164,7 +186,7 @@ class EnvBacInterface2D(Interface2D):
         Default: angle_increment = 20 rad/s, speed = 25 um/s
 
         """
-        super().__init__(env, if_cfg, t_cfg, p_cfg)
+        super().__init__(env, if_cfg, b_cfg, t_cfg)
 
         speed = self.config.speed_um_per_s
         if self.unit == 's':
@@ -176,7 +198,7 @@ class EnvBacInterface2D(Interface2D):
 
         # Initialize
         self.agent_xy, self.agent_hd = self._initialize()  # Agent xy coordinate, agent head orientation (rad)
-        s0 = self.get_s()
+        s0 = self.sense()
 
         b = optimizer.assemble_optimizer(p_cfg, b_cfg, m_cfg, t_cfg)
 
@@ -193,7 +215,7 @@ class EnvBacInterface2D(Interface2D):
     def advance(self):
         """Advance the motor and position by one time step."""
         # Agent updates its own state
-        self.agent.step(self.get_s())
+        self.agent.step(self.sense())
 
         agent_cw = self.agent.get_cw()
 

@@ -182,9 +182,9 @@ def plot_speeds(data_path, labels=None, color=0, x_name='speed'):
     return fig
 
 
-def plot_1d_env(env, ax_env, dash=False):
+def _plot_env1D(env, ax_env, dash=False):
     """Plot a spatial profile and return the sampled positions and concentrations."""
-    x = np.linspace(0, env.x, int(env.x * 10) + 1)
+    x = np.linspace(0, env.r_um, int(env.r_um * 10) + 1)
     s = env.get_s(x)
     ax_env.plot(x, s, linestyle='--' if dash else '-', label='S(x)')
     ax_env.set(ylim=(-0.05, 1.05))
@@ -200,7 +200,7 @@ def plot_1d_traversals(envs, speeds):
                            figsize=(5 * len(envs), 6), layout='constrained')
     for col, env in enumerate(envs):
         spatial, temporal = ax[:, col]
-        x, s = plot_1d_env(env, spatial)
+        x, s = _plot_env1D(env, spatial)
         spatial.set(title=env.name, xlabel='Position (µm)')
         for i, v in enumerate(speeds):
             # Reuse the spatial samples at their arrival times, t = x / v.
@@ -395,7 +395,41 @@ def plot_phase_diagram(m_cfg: configs.MotorConfig, t_cfg=None, input_current=1.0
     return fig
 
 
-def plot_chemotaxis(time, env, data):
+def plot_chemotaxis1D(time, env, data):
+    fig, ax = plt.subplots(4, 1, figsize=(10, 8), layout='constrained')
+    N = data['s'].shape[1]
+
+    t = time[-1]
+
+    times = [int(i * t / 10) for i in [0, 10]]
+    positions = data['c'][np.searchsorted(time, times)]
+
+    ax[0].hist(positions.T, bins=20, range=(0, env.r_um),
+               weights=np.ones_like(positions.T) / positions.shape[1],
+               label=[f'{t} s' for t in times])
+    ax[0].set(xlabel='Agent position x (µm)', ylabel='Fraction of agents',
+              xlim=(0, 115), ylim=(-0.05, 1.05), title=f'N={N} Bacteria distribution at t={times}')
+    _plot_env1D(env, ax[0], dash=True)
+    ax[0].legend()
+    _plot_s(time, data['s'], ax[1])
+    # ax[1].set(xlabel='Time (s)', ylabel='Mean S(t)', ylim=(-0.05, 1.05), title='Mean attractant S(t)')
+    _plot_cw(time, data['cw'], ax[2])
+
+
+    ax[2].plot(time, np.mean(data['cw'], axis=1))
+    ax[2].set(title='Tumble probability', ylabel='P(tumble)')
+
+    ax[3].plot(time, data['c'][:, 0])
+    ax[3].set(title='Trace of first optimizer', ylabel='Agent position x (µm)')
+    ax[-1].set(xlabel='Time (s)')
+    fig.suptitle(f'{env.name}')
+    return fig
+
+
+
+
+
+def plot_chemotaxis2D(time, env, data):
     """Plot S(t) and P_tumble(t)"""
     fig, ax = plt.subplots(2, 1, sharex=True, figsize=(10, 6))
 
@@ -461,79 +495,6 @@ def plot_freq_input(amps, data):
     fig.tight_layout()
     return fig
 
-
-# def plot_frequency_input_curve(m_cfg, t_cfg, noise_i_cfg):
-#     """
-#     Frequency input curve.
-#     Gives a step input of magnitude 0 to 1, increment = 0.1.
-#     Input injects to motor. dt obtained from time_config. Output is motor.state[0], measure its oscillation frequency.
-#
-#     We'll do something funny: have config but only use its noise_sd and noise_type.
-#
-#     :return: Two figures:
-#     1. Output over time, at input=[0.1, 0.5, 1]. Three curves.
-#     2. Output oscillation frequency over input. One curve.
-#     """
-#     t = t_cfg.t
-#     unit = t_cfg.unit
-#
-#     steps, time = helper.get_timestep(t_cfg)
-#
-#     amp_start = 0
-#     amp_stop = 1
-#     amp_itv = 0.1
-#     amp_steps = int((amp_stop - amp_start) / amp_itv + 1)
-#     amps = np.linspace(amp_start, amp_stop, amp_steps)
-#
-#     m_data = np.zeros((amp_steps, steps))
-#     cw_data = np.zeros((amp_steps, steps))
-#     ms_data = np.zeros((amp_steps, steps))
-#
-#     for i in range(amp_steps):
-#         noise_sd = noise_i_cfg.noise_sd
-#         noise_type = noise_i_cfg.noise_type
-#         input_config = configs.InputConfig(start=0, base=0, amp=amps[i], noise_sd=noise_sd,
-#                                            noise_type=noise_type)  # TODO: fails for amp=[1,2]
-#         m_data[i], cw_data[i], ms_data[i] = run_motor(m_cfg, input_config, t_cfg)
-#
-#     # Plot a representative subset of the traces.
-#     # 1. Plot m(t)
-#     plot_indices = (0, 2, 5, 10)
-#     fig0, ax0 = plt.subplots(
-#         len(plot_indices), 1, sharex=True, figsize=(8, 6)
-#     )
-#     for ax, idx in zip(ax0, plot_indices):
-#         ax.plot(time, m_data[idx])
-#         ax.plot(time, ms_data[idx])
-#         ax.set(
-#             ylabel=r'$V_{m}$',
-#             title=f'input={amps[idx]:g}',
-#         )
-#         ax.grid(alpha=0.3)
-#     ax0[-1].set_xlabel(f'time ({unit})')
-#     fig0.suptitle('Membrane voltage over time')
-#     fig0.tight_layout()
-#
-#     # 2. Plot cw/ccw(t)
-#     fig1, ax1 = plt.subplots(
-#         len(plot_indices), 1, sharex=True, figsize=(8, 6)
-#     )
-#     for ax, idx in zip(ax1, plot_indices):
-#         # cw_data = helper.get_cw_data(m_data[idx], m_cfg)
-#         ax.plot(time, cw_data[idx])
-#         ax.set_yticks([0, 1], labels=['Run', 'Tumble'])
-#         ax.set(
-#             title=f'input={amps[idx]:g}',
-#         )
-#         ax.grid(alpha=0.3)
-#
-#     ax1[-1].set_xlabel(f'time ({unit})')
-#     fig1.suptitle('Motor output over time')
-#     fig1.tight_layout()
-
-#     return fig0, fig1,
-
-
 def _plot_s(time, s_data, ax):
     # sample_indices = _one_second_sample_indices(time)
     mean = np.mean(s_data, axis=1)
@@ -552,7 +513,7 @@ def _plot_s(time, s_data, ax):
         alpha=0.25,
         label='Mean ± SD',
     )
-    ax.set(ylabel='S', title='Attractant S(t)')
+    ax.set(ylabel='S', title='Attractant S(t)', ylim=(-0.05, None))
     ax.grid(alpha=0.3)
     ax.legend()
 

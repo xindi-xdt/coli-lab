@@ -29,8 +29,6 @@ def assemble_motor(motor_config, time_config, i0, N=1):
         return FitzhughNagumoMotor(motor_config, time_config, i0, N)
     elif isinstance(motor_config, configs.LeakyIntegrateFire):
         return LeakyIntegrateFireMotor(motor_config, time_config, i0, N)
-    elif isinstance(motor_config, configs.FixedLIF):
-        return FixedLIFMotor(motor_config, time_config)
     else:
         raise NotImplementedError
 
@@ -60,52 +58,6 @@ class Motor:
 
     def get_cw(self):
         raise NotImplementedError
-
-
-class FixedLIFMotor(Motor):
-    """
-    Equilibrium: 0
-    Threshold > 0
-    """
-
-    def __init__(self, motor_config, time_config):
-        super().__init__(motor_config, time_config)
-        v0 = self.config.reset
-        self.state = np.array([v0, ], dtype=np.float64)
-        self.fire = (self.state[0] >= self.config.threshold)
-        self.fire_elapsed = 0.0
-
-    def step(self, i, fetch=None):
-        threshold = self.config.threshold
-        reset = self.config.reset
-        dur_fire = self.config.dur_fire
-
-        if self.fire:
-            dt_seconds = self.dt / 1000 if self.unit == 'ms' else self.dt
-            self.fire_elapsed += dt_seconds
-            if self.fire_elapsed >= dur_fire:
-                self.state[0] = reset
-                self.fire = False
-                self.fire_elapsed = 0.0
-            return {}
-
-        grad, items = self.grad(i, fetch)
-        self.state = self.state + grad * self.dt
-        if self.state[0] >= threshold:
-            self.state[0] = threshold
-            self.fire = True
-
-        return items
-
-    def grad(self, i, fetch):
-        k = self.config.k
-        v = self.state[0]
-        dv = -v + i * k
-        items = {}
-        return np.array([dv]), items
-
-    def get_cw(self):
-        return self.fire
 
 
 class LeakyIntegrateFireMotor(Motor):

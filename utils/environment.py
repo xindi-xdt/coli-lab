@@ -55,7 +55,10 @@ def get_rho(xy: np.ndarray):
 
 
 class Environment:
-    S_BASE = 1e-10  # In quadratic, s(0.001)=1e-10
+    """Physical fields declare their minimum over the entire accessible domain."""
+
+    s_min = 0.0
+    S_BASE = 1e-10  # Numerical floor applied when an agent senses the field.
 
     def __init__(self):
         """
@@ -66,10 +69,8 @@ class Environment:
         self.name = ''
 
     def get_s(self, *args, **kwargs):
-        """Return concentration bounded by the shared base and ``s_max``."""
+        """Return physical concentration before measurement noise or sensor clipping."""
         raise NotImplementedError
-        s = self._get_s(xy)
-        return np.clip(s, self.S_BASE, self.s_max)
 
     def _get_s(self, *args, **kwargs):
         """Calculate the environment-specific, unpadded concentration."""
@@ -80,75 +81,121 @@ class Environment:
 
 
 class OneDimension(Environment):
-    """Runs S = [S_BASE, 1]"""
+    """Physical concentration on the interval [0, r_um]."""
 
-    def __init__(self):
+    s_max = 1.0
+
+    def __init__(self, *, r_um=100):
         super().__init__()
-        self.x = 100
-        self.s_max = 1
+        if not np.isfinite(r_um) or r_um <= 0:
+            raise ValueError("r_um must be finite and positive.")
+        self.r_um = r_um
+
+    @property
+    def midpoint(self):
+        return self.r_um / 2
 
     def get_s(self, x: np.ndarray):
-        s = self._get_s(x)
-        return np.clip(s, self.S_BASE, self.s_max)
+        s = self._get_s(np.asarray(x, dtype=float))
+        return np.clip(s, self.s_min, self.s_max)
 
 
 class Slope(OneDimension):
-    """ / """
+    """Linear field S(x) = s0 + gradient * x."""
 
-    def __init__(self, s0=0.0):
-        super().__init__()
+    def __init__(self, s0=0.0, *, r_um=100, gradient=None, s_max=None):
+        super().__init__(r_um=r_um)
+        if gradient is not None and s_max is not None:
+            raise ValueError("Specify either gradient or the legacy endpoint s_max.")
         self.name = 'Slope'
         self.s0 = s0
+        if gradient is None:
+            self.s1 = 1.0 if s_max is None else s_max
+        else:
+            self.s1 = s0 + gradient * r_um
+        if not np.isfinite([self.s0, self.s1]).all() or self.s_min < 0:
+            raise ValueError("Both endpoint concentrations must be finite and nonnegative.")
+
+    @classmethod
+    def from_endpoints(cls, *, r_um, s0, s1):
+        return cls(r_um=r_um, s0=s0, s_max=s1)
+
+    @property
+    def gradient(self):
+        return (self.s1 - self.s0) / self.r_um
+
+    @property
+    def s_min(self):
+        return min(self.s0, self.s1)
+
+    @property
+    def s_max(self):
+        return max(self.s0, self.s1)
 
     def _get_s(self, x: np.ndarray):
-        frac_x = x / self.x
+        return self.s0 + (x / self.r_um) * (self.s1 - self.s0)
 
-
-        return self.s0 + frac_x * (1 - self.s0)
 
 class Exponential(OneDimension):
+    """S(x) doubles from s0 to 2 s0 across the interval."""
 
     def __init__(self, s0=0.0):
         super().__init__()
+        if not np.isfinite(s0) or s0 < 0:
+            raise ValueError("s0 must be finite and nonnegative.")
         self.name = 'Exponential'
-        self.s0 = s0
-
+        self.s0 = self.s_min = s0
+        self.s_max = 2 * s0
 
     def _get_s(self, x: np.ndarray):
-        frac_x = x / self.x
+        frac_x = x / self.r_um
         return self.s0 * 2 ** (frac_x)
 
-class Slab(OneDimension):
-    """ -- """
 
-    def __init__(self, ):
-        super().__init__()
+class Slab(OneDimension):
+    """Constant field S(x) = level."""
+
+    def __init__(self, level=0.5, *, r_um=100):
+        super().__init__(r_um=r_um)
+        if not np.isfinite(level) or level < 0:
+            raise ValueError("level must be finite and nonnegative.")
         self.name = 'Slab'
+        self.level = level
+        self.s_min = self.s_max = level
 
     def _get_s(self, x: np.ndarray):
-        return np.full_like(x, 0.5, dtype=float)
+        if x.ndim == 0:
+            return self.level
+        return np.full_like(x, self.level, dtype=float)
 
 
 class SlopeSlab(OneDimension):
-    """ _/ """
+    """Flat left half at s0, followed by a linear rise from the midpoint."""
 
-    def __init__(self, ):
-        super().__init__()
-        self.name = 'Slopeslab'
+    def __init__(self, *, r_um=100, s0=0.5, gradient=0.01):
+        super().__init__(r_um=r_um)
+        if not np.isfinite([s0, gradient]).all() or s0 < 0 or gradient < 0:
+            raise ValueError("s0 and gradient must be finite and nonnegative.")
+        self.name = 'SlopeSlab'
+        self.s0 = self.s_min = s0
+        self.gradient = gradient
+        self.s_max = s0 + gradient * self.midpoint
 
     def _get_s(self, x: np.ndarray):
-        return np.maximum(x / self.x, 0.5)
+        return self.s0 + self.gradient * np.maximum(x - self.midpoint, 0.)
 
 
 class Jump(OneDimension):
     """ _- """
+
+    s_min = 0.5
 
     def __init__(self, ):
         super().__init__()
         self.name = 'Jump'
 
     def _get_s(self, x: np.ndarray):
-        return np.where(x / self.x > 0.75, 1.0, 0.5)
+        return np.where(x / self.r_um > 0.75, 1.0, 0.5)
 
 
 class Dot(OneDimension):
@@ -159,8 +206,8 @@ class Dot(OneDimension):
         self.name = 'Dot'
 
     def _get_s(self, x: np.ndarray):
-        """Triangular peak centered at 50% of the domain, zero outside 40–60%."""
-        frac_x = x / self.x
+        """Unit plateau from 45% to 55% of the domain, zero elsewhere."""
+        frac_x = x / self.r_um
         return np.where((frac_x >= 0.45) & (frac_x <= 0.55), 1.0, 0)
 
 
@@ -172,7 +219,7 @@ class SpikeSlab(OneDimension):
         self.name = 'SpikeSlab'
 
     def _get_s(self, x: np.ndarray):
-        frac_x = x / self.x
+        frac_x = x / self.r_um
         return np.interp(frac_x, [0.3, 0.5, 0.7], [0.0, 1, 0.0])
 
 
@@ -180,18 +227,13 @@ class TwoDimension(Environment):
     def __init__(self, config):
         super().__init__()
         self.s_max = config.s_max
-        if self.s_max < self.S_BASE:
-            raise ValueError(
-                f's_max must be at least the S base of {self.S_BASE}, '
-                f'got {self.s_max}'
-            )
+        if not np.isfinite(self.s_max) or self.s_max < 0:
+            raise ValueError("s_max must be finite and nonnegative.")
         self.r = config.r_um
 
     def get_s(self, xy: np.ndarray):
-        """Return concentration bounded by the shared base and ``s_max``."""
-        # raise NotImplementedError
-        s = self._get_s(xy)
-        return np.clip(s, self.S_BASE, self.s_max)
+        """Return the physical field, including any zero-concentration regions."""
+        return np.clip(self._get_s(xy), self.s_min, self.s_max)
 
 
 class Circle(TwoDimension):
@@ -237,6 +279,11 @@ class Axial(Circle):
         self.offset = config.offset
         self.slope = config.slope
         self.curvature = config.curvature
+        # A convex quadratic may attain its minimum inside the disk.
+        x = [-self.r, self.r]
+        if self.curvature < 0:
+            x.append(np.clip(self.slope / self.curvature, -self.r, self.r))
+        self.s_min = self.get_s(np.array([x, np.zeros_like(x)])).min()
 
     def _get_s(self, xy: np.ndarray):
         x = np.asarray(xy[0], dtype=float)
@@ -246,7 +293,7 @@ class Axial(Circle):
         # Use zero on the plateaus, including the clipping thresholds.
         xy = np.asarray(xy, dtype=float)
         s = self._get_s(xy)
-        interior = (self.S_BASE < s) & (s < self.s_max)
+        interior = (0 < s) & (s < self.s_max)
         grad = np.zeros_like(xy)
         grad[0] = np.where(interior, self.slope - self.curvature * xy[0], 0.0)
         return grad
@@ -258,13 +305,13 @@ class SpikeAndSlab(Circle):
     def __init__(self, config: configs.SpikeAndSlab):
         super().__init__(config)
         self.name = 'Spike and slab'
-        self.base = config.base
+        self.base = self.s_min = config.base
         self.peaks = (
             (config.local_x, config.local_radius, config.local_height),
             (config.global_x, config.global_radius, self.s_max),
         )
-        if not self.S_BASE <= self.base < config.local_height < self.s_max:
-            raise ValueError('Require S_BASE <= base < local_height < s_max.')
+        if not 0 <= self.base < config.local_height < self.s_max:
+            raise ValueError('Require 0 <= base < local_height < s_max.')
         for centre, radius, _ in self.peaks:
             if radius <= 0 or abs(centre) + radius > self.r:
                 raise ValueError('Each peak must have positive radius and fit in the disk.')
@@ -317,6 +364,7 @@ class Gaussian(Circle):
         self.w = config.width
         if self.w <= 0:
             raise ValueError(f'Gaussian width must be positive, got {self.w}')
+        self.s_min = self._get_s(np.array([self.r, 0.]))
 
     def _get_s(self, xy: np.ndarray):
         # self.s_max * np.exp(-0.5 / (self.k ** 2) * (rho / self.r) ** 2)
@@ -343,12 +391,13 @@ class Sigmoid(Circle):
         self.name = 'Sigmoid'
         self.k = config.k
         self.r_attr = config.k_attractant
+        self.s_min = min(self.s_max, sigmoid(0., self.k, self.r_attr, self.r),
+                         sigmoid(self.r, self.k, self.r_attr, self.r))
 
     def _get_s(self, xy: np.ndarray):
         rho = get_rho(xy)
 
         return sigmoid(rho, self.k, self.r_attr, self.r)
-        return self.sigmoid(rho)
 
     # def sigmoid(self, rho):
     #     return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))
@@ -380,7 +429,7 @@ class Quadratic(Circle):
         x = xy[1]
 
         s_norm = (x / self.r) ** 2
-        return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
+        return self.s_max * s_norm
 
     def get_grad(self, xy: np.ndarray):
         xy = np.asarray(xy, dtype=float)
@@ -411,7 +460,7 @@ class Saddle(Circle):
 
         s_norm = 0.5 + 0.5 * (y / r) ** 2 - 0.5 * (x / r) ** 2
 
-        return self.s_max * np.clip(s_norm, self.S_BASE, 1.0)
+        return self.s_max * s_norm
 
     def get_grad(self, xy: np.ndarray):
         xy = np.asarray(xy, dtype=float)
@@ -425,12 +474,12 @@ class Saddle(Circle):
         grad = self.s_max * np.array([-x, y]) / scale ** 2
 
 
-class Hotpot(Circle):
+class Hotpot(Sigmoid):
+    """The added radial term is nonnegative and vanishes at both endpoints."""
+
     def __init__(self, config: configs.Hotpot):
         super().__init__(config)
         self.name = 'Hotpot'
-        self.k = config.k
-        self.r_attr = config.k_attractant
 
     def sigmoid(self, rho):
         return 1 / (1 + np.exp(self.k * (rho - self.r_attr * self.r)))

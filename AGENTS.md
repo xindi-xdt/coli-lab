@@ -18,17 +18,26 @@ Folder utils/ contains most reusable functions and should be called by experimen
 
 If AGENTS.md section "Repository structure" out of date with project, update and tell user.
 
+
+## Design experiments
+- In run.ipynb, run.py
+- Read the first markdown block. For each condition, create three blocks: (1) .md design experiment to test the hypothesis. List: independent variable, dependent variable, conditions, metrics, hypothesis. (2) code to generate the plots. (3) .md key observations, whether observation matches hypothesis, why (bug in code, parameter out of range, mechanism). 
+- Pay attention to notes under "AGENTS" for further instructions.
+- Keep in mind: phenomenon, mechanism, condition. Phenomenon: what is observed. Mechanism: why this happens, use math models when possible. Condition: When does it fail, and when does it not. 
+- Identify objective for each experiment, identify objective for each plot. Conclude whether objectives are met.
+
+
 ## Command line terms
 
 - Run `python3 experiments/new.py` from the repository root to create the next numbered experiment from
   `experiments/template/`. Pass a number, as in `python3 experiments/new.py 12`, to create `experiments/012/`.
 - "Files in 001" means files in experiments/001/, extrapolate to other numbers.
-- "Debug":
 
 ## Terms
 
-- "neuron", "motor" are used interchangeably. Both refer to utils/motor.py classes. This is because the bacteria motor
-  is modeled using conventional neuron models.
+- "bacterium", "optimizer", "AIF", "agent" are used interchangeably. All describe utils/optimizer.py.
+- "LIF", "FN", "motor" both refer to utils/motor.py classes. This is because the bacteria motor is modeled using conventional neuron models.
+- "Neuron" could be used for AIF as an optimizer, or LIF/FN as a motor.
 - "Tumble" = "CW", "Run" = "CCW". The bacterium's motor turns clockwise (CW) when tumbling, and turns CCW when running.
 
 ## How to write code
@@ -57,10 +66,12 @@ reusable, and testible manner.
 │   ├── 006/
 │   ├── 007/
 │   ├── 008/  # Smooth-field and spike-and-slab comparisons for the paper
-│   ├── 009/  # Population chemotaxis video
+│   ├── 009/  # Population chemotaxis video and noisy 1D drift–diffusion fits
 │   ├── 010/  # Motor responses and controller adaptation
 │   │   └── papers/  # Reference papers for this experiment
 │   ├── 011/  # Bacteria + LIF drift, log sensitivity and sparse signaling
+│   ├── 012/  # Drift–diffusion fits for logarithmic and linear integral controllers
+│   ├── 013/  # AIF motor responses, diffusion and uphill drift across baselines
 │   ├── new.py  # Create a numbered experiment from the template
 │   └── template/
 ├── mkdocs.yml
@@ -73,8 +84,9 @@ reusable, and testible manner.
 │   └── assets/  # Tutorial figures
 ├── utils/    # Reusable code
 │   ├── analysis.py
-│   ├── chemotaxis.py  # Exponential ramps, adapted starts and motor event counts
+│   ├── chemotaxis.py  # Steps, ramps, adapted starts, AIF run durations and motor event counts
 │   ├── configs.py
+│   ├── drift_diffusion.py  # Bounded 1D transport, gain and trajectory recording, fitting
 │   ├── environment.py
 │   ├── experiments.py
 │   ├── graphics.py
@@ -93,7 +105,7 @@ A new experiment uses the next sequential number by default. It starts with the 
 
 ```text
 .
-└── 012/
+└── 014/
     ├── run.py      # Simulation code
     ├── run.ipynb   # Interactive notebook
     ├── artifacts/  # Generated figures and videos

@@ -52,7 +52,7 @@ def f0(m_cfg, e_cfg, t_cfg, v):
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     r_cfg = R_CFG
 
-    time, env, data = experiments.run_chemotaxis(
+    time, env, data = experiments.run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -61,7 +61,7 @@ def f0(m_cfg, e_cfg, t_cfg, v):
         if_cfg,
         r_cfg
     )
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data)
     fig.show()
     fig_env.show()
     # Plot the first 60 s
@@ -195,7 +195,7 @@ def _plot_aif_chemotaxis(p_cfg=None):
 
     o_cfg = configs.AdaptiveIntegrateFire()
     time, env, data = experiments.run_aif_opt(o_cfg, GS_ENV_CONFIG, t_cfg, if_cfg, p_cfg=p_cfg)
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data)
 
     fig.show()
     fig_env.show()
@@ -218,13 +218,13 @@ def f5():
 
     r_cfg = R_CFG
 
-    time, env, data = experiments.run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
+    time, env, data = experiments.run_chemotaxis2D(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
     data_path.mkdir(parents=True, exist_ok=True)
     with (data_path / f'f5_sig_t={t}.json').open('w', encoding='utf-8') as file:
         json.dump({'s': data['s'].tolist()}, file)
         file.write('\n')
 
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data)
     plot_path.mkdir(parents=True, exist_ok=True)
     fig.savefig(plot_path / 'f5.png')
     fig_env.savefig(plot_path / 'f5_env.png')
@@ -299,7 +299,7 @@ def analysis_chemotaxis():
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=5, angle_rad_per_s=20, random_hd_sign=True)
     r_cfg = configs.RecordConfig(metric=None, dt=0.001)
 
-    figs = analysis.chemotaxis(
+    figs = analysis.chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,

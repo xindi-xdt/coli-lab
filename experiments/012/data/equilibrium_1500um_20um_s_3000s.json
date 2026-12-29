@@ -1,0 +1,52 @@
+{
+  "AIF1": {
+    "agents_touching_wall": 721,
+    "pooled_mean_um": 1012.0091072728983,
+    "pooled_wall_fraction": 0.012363636363636363,
+    "constant": {
+      "fit": {
+        "v_mid_um_s": 0.2536247827801267,
+        "D_um2_s": 143.90875703056074,
+        "test_W1_um": 7.859459600844541
+      },
+      "pooled_W1_um": 44.207746027161406,
+      "model_pooled_W1_um": 25.34389714304106,
+      "equilibrium_mean_um": 1047.413381180795
+    },
+    "log": {
+      "fit": {
+        "v_mid_um_s": 0.2532978253331859,
+        "D_um2_s": 146.89366435666867,
+        "test_W1_um": 7.771111517096059
+      },
+      "pooled_W1_um": 33.33448071405994,
+      "model_pooled_W1_um": 12.359808743252074,
+      "equilibrium_mean_um": 1044.5256332531421
+    }
+  },
+  "AIF2": {
+    "agents_touching_wall": 792,
+    "pooled_mean_um": 1068.515872727479,
+    "pooled_wall_fraction": 0.013818181818181818,
+    "constant": {
+      "fit": {
+        "v_mid_um_s": 0.2784364521294959,
+        "D_um2_s": 141.47845153788492,
+        "test_W1_um": 5.591580505715698
+      },
+      "pooled_W1_um": 39.61862254031618,
+      "model_pooled_W1_um": 26.40908110188949,
+      "equilibrium_mean_um": 1074.5469581328045
+    },
+    "log": {
+      "fit": {
+        "v_mid_um_s": 0.278534074510655,
+        "D_um2_s": 144.70417961644398,
+        "test_W1_um": 5.611400975988147
+      },
+      "pooled_W1_um": 6.717663599977861,
+      "model_pooled_W1_um": 11.914280800071175,
+      "equilibrium_mean_um": 1064.4140534386252
+    }
+  }
+}

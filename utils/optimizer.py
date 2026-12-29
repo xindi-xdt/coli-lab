@@ -24,173 +24,176 @@ def build_motor(m_config, t_config, i0, N=1):
     else:
         return motor.assemble_motor(m_config, t_config, i0, N)
 
-def assemble_optimizer(p_cfg, o_cfg, m_cfg, t_cfg):
+
+def assemble_optimizer(o_cfg, t_cfg, p_cfg=None, m_cfg=None):
+    """Construct the optimizer selected by the configuration type."""
     if isinstance(o_cfg, configs.BacteriaConfig):
         return Bacteria(p_cfg, o_cfg, m_cfg, t_cfg)
     elif isinstance(o_cfg, configs.GradientDescent):
         return GradientDescent(p_cfg, o_cfg, t_cfg)
-    elif isinstance(o_cfg, configs.AdaptiveIntegrateFire):
-        return AdaptiveIntegrateFire(p_cfg, o_cfg, t_cfg)
+    elif isinstance(o_cfg, configs.AIF1):
+        return AIF1(o_cfg, t_cfg)
+    elif isinstance(o_cfg, configs.AIF2):
+        return AIF2(o_cfg, t_cfg)
+    elif isinstance(o_cfg, configs.AIF3):
+        return AIF3(o_cfg, t_cfg)
     raise NotImplementedError
 
+
 class Optimizer:
-    def __init__(self):
-        pass
-
-    def step(self, s):
-        raise NotImplementedError
-
-    def grad(self, s):
-        raise NotImplementedError
-
-class AdaptiveIntegrateFire(Optimizer):
-    def __init__(self, p_cfg: configs.PopulationConfig, o_cfg: configs.AdaptiveIntegrateFire, t_cfg: configs.TimeConfig):
-        """
-        State: (2, N): V, w
-        :param p_cfg:
-        :param o_cfg:
-        """
-        super().__init__()
+    def __init__(self, o_cfg, t_cfg: configs.TimeConfig):
         self.o_cfg = o_cfg
-
-        self.N = p_cfg.n
-        self.dt = t_cfg.dt / 1000 if t_cfg.unit == 'ms' else t_cfg.dt
-
-        self.state = np.zeros((2, self.N), dtype=np.float64)
-        self.spiked = np.zeros(self.N, dtype=bool)
-
-    def _initialize(self):
-        self.state[0] = 0
-        self.state[1] = 0.3
+        self.dt = t_cfg.dt
+        self.unit = t_cfg.unit
 
     def step(self, s):
-        b = self.o_cfg.b
-
-        grad = self.grad(s)
-        self.state += self.dt * grad
-
-        # Keep the spike visible to the interface after resetting voltage.
-        self.spiked = self.state[0] >= self.o_cfg.v_thresh
-        self.state[0][self.spiked] = self.o_cfg.v_reset
-        self.state[1][self.spiked] += b
+        raise NotImplementedError
 
     def grad(self, s):
-        I_b = self.o_cfg.I_b
-        k = self.o_cfg.k
-        tau_m = self.o_cfg.tau_v
-        b = self.o_cfg.b
-        f_target = self.o_cfg.f_target
+        raise NotImplementedError
 
-        V = self.state[0]
-        w = self.state[1]
-        dV = (-V + I_b + k * s - w) / tau_m
-        # dw = np.zeros_like(dV)
-        # dw += -b * f_target
-        dw = -b * f_target * w
+class AIF(Optimizer):
+    def __init__(self, o_cfg: configs.OptimizerConfig, t_cfg: configs.TimeConfig):
+        super().__init__(o_cfg, t_cfg)
+        N = self.o_cfg.N
 
-        return np.array([dV, dw], dtype=np.float64)
+        # Placeholder
+        self.i = None
+        self.state = np.full((3, N), np.nan, dtype=np.float64)
+
+    def _adapted_k(self, s0):
+        """Invert the Hill response at the target activity."""
+        i_st = self.o_cfg.i_st
+        return s0 * (i_st / (1 - i_st)) ** (1 / self.o_cfg.m)
+
+    def _initialize(self, s0: np.ndarray):
+        """Adapt to each starting concentration before initializing the motor."""
+        if not np.all(np.isfinite(s0) & (s0 > 0)) or not 0 < self.o_cfg.i_st < 1:
+            raise ValueError('Initial S must be positive and finite, and 0 < i_st < 1.')
+        if s0.shape != self.state[0].shape:
+            raise ValueError('Expected one initial concentration per agent.')
+
+        self.state[0] = self._adapted_k(s0)
+        self.update_i(s0)
+        self.state[1] = self.o_cfg.k1 * self.i + self.o_cfg.v_eqm
+        self.state[2] = 0
+
+    def step(self, s):
+        # Match the LIF motor: detect once, reset, then integrate from reset.
+        spiked = self.state[1] >= self.o_cfg.v_th
+        self.state[1, spiked] = self.o_cfg.v_reset
+        self.state += self.dt * self.grad(s, spiked)
+
+    def grad(self, s, spiked=None):
+        # Adaptation and motor voltage use the same activity at the current K.
+        self.update_i(s)
+        dK = self.get_dk()
+
+        # Update dV
+        k1 = self.o_cfg.k1
+        k2 = self.o_cfg.k2
+        v_eqm = self.o_cfg.v_eqm
+        V = self.state[1]
+        dV = -(V - v_eqm) + self.i * k1
+
+        # Update dVs
+        Vs = self.state[2]
+        if spiked is None:
+            spiked = V >= self.o_cfg.v_th
+        dVs = -k2 * Vs + spiked / self.dt
+        return np.array([dK, dV, dVs])
+
+    def get_k(self) -> np.ndarray:
+        return self.state[0].copy()
+
+    def get_i(self) -> np.ndarray:
+        return self.i.copy()
+
+    def get_v(self) -> np.ndarray:
+        return self.state[1].copy()
+
+    def get_vs(self) -> np.ndarray:
+        return self.state[2].copy()
 
     def get_cw(self):
-        return self.spiked.copy()
+        return self.state[2] > self.o_cfg.vs_th
+
+    def get_dk(self):
+        raise NotImplementedError
+
+    def update_i(self, s):
+        raise NotImplementedError
+
+class AIF1(AIF):
+    """
+    ---AGENT DO NOT REMOVE---
+    This is equivalent of bacteria Barkai-Leibler model + LIF motor
+    Logarithmic sensitivity dK/dt=cK(ist-i), nonlinear i
+    State: (3, N): K, V, Vs
+    ---AGENT DO NOT REMOVE---
+    """
+
+    def __init__(self, o_cfg: configs.OptimizerConfig, t_cfg: configs.TimeConfig):
+        super().__init__(o_cfg, t_cfg)
+
+    def get_dk(self):
+        c = self.o_cfg.c
+        K = self.state[0]
+        i_st = self.o_cfg.i_st
+        # Update dK
+        return c * K * (i_st - self.i)
+
+    def update_i(self, s):
+        k = self.state[0].copy()
+        m = self.o_cfg.m
+        self.i = (1 + (s / k) ** m) ** (-1)
+        return None
 
 
-# class Bacterium:
-#     """
-#     state (1,): K
-#     a (1,): normalized activity a
-#     Conventional parameters from Alon (2019): c=1, n=6
-#     """
-#
-#     def __init__(self, b_cfg, m_cfg, t_cfg):
-#
-#         self.m_cfg = m_cfg
-#         self.t_cfg = t_cfg
-#         self.b_cfg = b_cfg
-#
-#         self.dt = t_cfg.dt
-#         self.unit = t_cfg.unit
-#
-#         self.i_st = b_cfg.i_st
-#         self.c = b_cfg.c
-#         self.n = b_cfg.n
-#         # self.s0 = b_config.s0
-#
-#         # Placeholder
-#         self.i = None
-#         self.state = np.array([np.nan, ], dtype=np.float64)
-#
-#
-#     def _initialize(self, s0: float):
-#         """
-#         Initialize K to steady state.
-#         :param s0: Initial stimulant s.
-#         :return:
-#         """
-#         i_st = self.i_st
-#         n = self.n
-#         if not range_normalized(s0) or not range_normalized(i_st):
-#             raise ValueError('s0 and i_st must lie in [0, 1]')
-#
-#         self.state[0] = s0 * (i_st / (1 - i_st)) ** (1 / n)
-#
-#         self.update_i(s0)  # Must go after self.state[0]
-#         self.motor = build_motor(self.m_cfg, self.t_cfg, i0=self.get_i())
-#
-#         return None
-#
-#     def step(self, s, fetch=None):
-#         """Advance the bacterium and its motor by one timestep.
-#
-#         ``i_syn`` is an optional input from neighbouring motors. It is added
-#         to the bacterium's own receptor activity for LIF and FitzHugh-Nagumo
-#         motors. Other motor types retain their original input.
-#         """
-#         grad = self.grad(s)
-#         self.state += self.dt * grad
-#         # TODO: secondary, implement fetch
-#
-#         if isinstance(self.motor, motor.Motor):
-#             i = self.get_i()
-#             self.motor.step(i)
-#
-#         return None
-#
-#     def grad(self, s):
-#         c = self.c
-#         k = self.state.copy()
-#         i_st = self.i_st
-#         i = self.i
-#         # Update dk
-#         dk = c * k * (i_st - i)
-#         # Update a
-#         self.update_i(s)
-#
-#         return dk
-#
-#     def get_k(self) -> float:
-#         return self.state[0].copy()
-#
-#     def get_i(self) -> float:
-#         return self.i[0].copy()
-#
-#     def get_m(self) -> float | None:
-#         if isinstance(self.motor, motor.Motor):
-#             return self.motor.get_v()
-#         else:
-#             return None
-#
-#     def update_i(self, s) -> None:
-#         k = self.state.copy()
-#         n = self.n
-#         self.i = (1 + (s / k) ** n) ** (-1)
-#         return None
-#
-#     def get_cw(self):
-#         if isinstance(self.motor, motor.Motor):
-#             return self.motor.get_cw()
-#         else:
-#             raise NotImplementedError('Motor is None')
+class AIF2(AIF):
+    """
+    ---AGENT DO NOT REMOVE---
+    Linear dK/dt, nonlinear i
+    State: (3, N): K, V, Vs
+    ---AGENT DO NOT REMOVE---
+    """
 
+    def __init__(self, o_cfg: configs.AIF2, t_cfg: configs.TimeConfig):
+        super().__init__(o_cfg, t_cfg)
+
+    def get_dk(self):
+        c = self.o_cfg.c
+        i_st = self.o_cfg.i_st
+        return c * (i_st - self.i)
+
+    def update_i(self, s):
+        k = self.state[0].copy()
+        m = self.o_cfg.m
+        self.i = (1 + (s / k) ** m) ** (-1)
+        return None
+
+
+class AIF3(AIF):
+    """
+    ---AGENT DO NOT REMOVE---
+    Linear i, linear dK/dt.
+    State: (3, N): K, V, Vs
+    ---AGENT DO NOT REMOVE---
+    """
+
+    def __init__(self, o_cfg: configs.AIF3, t_cfg: configs.TimeConfig):
+        super().__init__(o_cfg, t_cfg)
+
+    def _adapted_k(self, s0):
+        return s0 + self.o_cfg.i_st
+
+    def update_i(self, s):
+        self.i = self.state[0] - s
+
+    def get_dk(self):
+        c = self.o_cfg.c
+        i_st = self.o_cfg.i_st
+        return c * (i_st - self.i)
 
 
 class Bacteria:
@@ -233,7 +236,6 @@ class Bacteria:
         self.motors = build_motor(self.m_cfg, self.t_cfg, self.get_i(), self.n_pop)
 
         return None
-
 
     def step(self, s, fetch=None):
         grad = self.grad(s)
@@ -303,4 +305,3 @@ class GradientDescent:
         d_xy = grad * self.lr * self.dt
 
         return d_xy
-

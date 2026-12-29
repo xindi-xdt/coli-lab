@@ -1,3 +1,53 @@
+class AdaptiveIntegrateFire(Optimizer):
+    def __init__(self, p_cfg: configs.PopulationConfig, o_cfg: configs.AdaptiveIntegrateFire, t_cfg: configs.TimeConfig):
+        """
+        State: (2, N): V, w
+        :param p_cfg:
+        :param o_cfg:
+        """
+        super().__init__()
+        self.o_cfg = o_cfg
+
+        self.N = p_cfg.n
+        self.dt = t_cfg.dt / 1000 if t_cfg.unit == 'ms' else t_cfg.dt
+
+        self.state = np.zeros((2, self.N), dtype=np.float64)
+        self.spiked = np.zeros(self.N, dtype=bool)
+
+    def _initialize(self):
+        self.state[0] = 0
+        self.state[1] = 0.3
+
+    def step(self, s):
+        b = self.o_cfg.b
+
+        grad = self.grad(s)
+        self.state += self.dt * grad
+
+        # Keep the spike visible to the interface after resetting voltage.
+        self.spiked = self.state[0] >= self.o_cfg.v_thresh
+        self.state[0][self.spiked] = self.o_cfg.v_reset
+        self.state[1][self.spiked] += b
+
+    def grad(self, s):
+        I_b = self.o_cfg.I_b
+        k = self.o_cfg.k
+        tau_m = self.o_cfg.tau_v
+        b = self.o_cfg.b
+        f_target = self.o_cfg.f_target
+
+        V = self.state[0]
+        w = self.state[1]
+        dV = (-V + I_b + k * s - w) / tau_m
+        # dw = np.zeros_like(dV)
+        # dw += -b * f_target
+        dw = -b * f_target * w
+
+        return np.array([dV, dw], dtype=np.float64)
+
+    def get_cw(self):
+        return self.spiked.copy()
+
 class EnvBacInterface(Interface):
     def __init__(self, env: environment.Environment, b_cfg, if_cfg, m_cfg, t_cfg, p_cfg=None):
         """

@@ -1,0 +1,71 @@
+{
+  "slope_full_constant": {
+    "v_at_start_um_s": 9.673077820822153,
+    "D_um2_s": 16.26358362210355,
+    "test_mean_W1_um": 5.902653628033689
+  },
+  "slope_full_log": {
+    "v_at_start_um_s": 19.904369321076913,
+    "D_um2_s": 24.010521172731227,
+    "test_mean_W1_um": 10.72619276501757
+  },
+  "slope_full_zero": {
+    "v_at_start_um_s": 0.0,
+    "D_um2_s": 3787.915830040675,
+    "test_mean_W1_um": 168.54029705448926
+  },
+  "slope_interior_constant": {
+    "v_at_start_um_s": 9.651792388655089,
+    "D_um2_s": 1.6156340433431,
+    "test_mean_W1_um": 4.084128331315199
+  },
+  "slope_interior_log": {
+    "v_at_start_um_s": 18.111848858382807,
+    "D_um2_s": 39.24786644540559,
+    "test_mean_W1_um": 24.118015244648884
+  },
+  "slope": {
+    "speed_1_to_29_um_s": 9.999999999992163,
+    "max_deviation_from_full_speed_um_s": 9.094947017729282e-12,
+    "variance_1s_um2": 41.696757574442664,
+    "variance_29s_um2": 41.69675757432415,
+    "test_wall_fraction_90s": 0.031,
+    "test_ever_at_wall": 1.0
+  },
+  "flat_full_constant": {
+    "v_at_start_um_s": 0.004830979751626826,
+    "D_um2_s": 0.6841275194594413,
+    "test_mean_W1_um": 1.5395091578557445
+  },
+  "flat_full_zero": {
+    "v_at_start_um_s": 0.0,
+    "D_um2_s": 0.6850769140930822,
+    "test_mean_W1_um": 1.469206878237319
+  },
+  "flat": {
+    "speed_1_to_29_um_s": -0.004246428571430745,
+    "max_deviation_from_full_speed_um_s": 20.000000000005116,
+    "variance_1s_um2": 69.4849664924711,
+    "variance_29s_um2": 42.14819151044313,
+    "test_wall_fraction_90s": 0.0,
+    "test_ever_at_wall": 0.0
+  },
+  "absolute_full_constant": {
+    "v_at_start_um_s": 9.660810952229113,
+    "D_um2_s": 4.773743590594063,
+    "test_mean_W1_um": 3.509362633214802
+  },
+  "absolute_interior_constant": {
+    "v_at_start_um_s": 9.646330281040134,
+    "D_um2_s": 1.6775281350347266,
+    "test_mean_W1_um": 4.137483680380077
+  },
+  "absolute": {
+    "speed_1_to_29_um_s": 9.999999999992172,
+    "max_deviation_from_full_speed_um_s": 9.094947017729282e-12,
+    "variance_1s_um2": 42.6124196199436,
+    "variance_29s_um2": 42.61241961982249,
+    "test_wall_fraction_90s": 0.349,
+    "test_ever_at_wall": 1.0
+  }
+}

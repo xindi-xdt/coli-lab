@@ -324,16 +324,13 @@ def run_opt(o_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
 
 def run_aif_opt(o_cfg, e_cfg, t_cfg, if_cfg, *, p_cfg=None):
-    """Run AIF chemotaxis with one agent by default or a specified population."""
+    """Use the AIF population size unless a separate population is supplied."""
     steps, time = helper.get_timestep(t_cfg)
     e = environment.build_env(e_cfg)
 
-    if p_cfg is None:
-        p_cfg = configs.PopulationConfig(n=1)
-
     sim = interface.EnvAifInterface2D(env=e, o_cfg=o_cfg, if_cfg=if_cfg, t_cfg=t_cfg, p_cfg=p_cfg)
 
-    n = p_cfg.n
+    n = sim.N
     cw_data = np.zeros((steps, n), dtype=bool)
     c_data = np.zeros((steps, 2, n))
     s_data = np.zeros((steps, n), dtype=np.float64)
@@ -374,8 +371,34 @@ def run_chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
     return time, e, s_data, m_data, c_data, cw_data, k_data, i_data
 
+def run_chemotaxis1D(env, o_cfg, t_cfg, if_cfg, r_cfg = None):
+    np.random.seed(0)
+    steps, time = helper.get_timestep(t_cfg, r_cfg)
+    steps_rec, itv_rec = helper.get_steps_record(t_cfg, r_cfg)
+    # env = environment.build_env(e_cfg)
+    N = o_cfg.N
 
-def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
+    sim = interface.Interface1D(env, o_cfg, if_cfg, t_cfg)
+
+    s_data = np.zeros((steps_rec, N))
+    c_data = np.zeros((steps_rec, N))
+    cw_data = np.zeros((steps_rec, N), dtype=bool)
+
+    s_data[0], c_data[0] = sim.get_data()
+
+    for i in range(1, steps):
+        if i % itv_rec == 0:
+            j = int(i // itv_rec)
+            s_data[j], c_data[j] = sim.step()
+            cw_data[j] = sim.agent.get_cw()
+        else:
+            sim.step()
+
+    data = {'s': s_data, 'c': c_data, 'cw': cw_data}
+    return time, env, data
+
+
+def run_chemotaxis2D(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
     """
     :return: time, env, data
     """
@@ -412,7 +435,6 @@ def run_chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
         s_0, _ = simulation.get_data()
         s_data[0] = np.mean(s_0)
     if isinstance(o_cfg, configs.GradientDescent):
-
         for i in range(1, steps):
             if i % itv_rec == 0:
                 j = int(i // itv_rec)

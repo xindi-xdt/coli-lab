@@ -41,7 +41,7 @@ def f1(m_cfg, e_cfg, t_cfg, v):
     b_cfg = configs.BacteriaConfig(c=1, n=6, i_st=0.5)
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
 
-    time, env, data = experiments.run_chemotaxis(
+    time, env, data = experiments.run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -50,7 +50,7 @@ def f1(m_cfg, e_cfg, t_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data, colorscheme=1)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data, colorscheme=1)
     fig.show()
     fig_env.show()
 
@@ -64,7 +64,7 @@ def f2():
     if_cfg = GD_IF_CONFIG
     t_cfg = configs.TimeConfig(t=5000, dt=0.001, unit='s', dt_record=0.1)
 
-    time, env, data = experiments.run_chemotaxis(
+    time, env, data = experiments.run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -73,7 +73,7 @@ def f2():
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data, colorscheme=1)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data, colorscheme=1)
     fig.show()
     fig_env.show()
 
@@ -137,7 +137,7 @@ def f6():
                                              random_hd_sign=True)
             t = dur_s_slow[i] if spd <= 5 else duration_s
             t_cfg = configs.TimeConfig(t=t, dt=0.001, unit='s')
-            time, _, data = experiments.run_chemotaxis(
+            time, _, data = experiments.run_chemotaxis2D(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -220,7 +220,7 @@ def f7():
             t = 200
             # t = dur_s_slow[i] if ist <= 5 else duration_s
             t_cfg = configs.TimeConfig(t=t, dt=0.001, unit='s')
-            time, _, data = experiments.run_chemotaxis(
+            time, _, data = experiments.run_chemotaxis2D(
                 p_cfg,
                 b_cfg,
                 m_cfg,

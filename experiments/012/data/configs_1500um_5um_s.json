@@ -1,0 +1,25 @@
+{
+  "clock": {
+    "t": 100,
+    "dt": 0.001,
+    "unit": "s"
+  },
+  "field": {
+    "r_um": 1500,
+    "s_max": 15
+  },
+  "motion": {
+    "random_c0": false,
+    "speed_um_per_s": 5,
+    "random_hd_sign": true,
+    "cross_talk": false,
+    "noise": true,
+    "noise_sd": 0.1
+  },
+  "AIF1": {
+    "N": 1000
+  },
+  "AIF2": {
+    "N": 1000
+  }
+}

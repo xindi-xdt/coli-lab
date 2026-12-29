@@ -41,7 +41,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    time, env, data = experiments.run_chemotaxis(
+    time, env, data = experiments.run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -50,7 +50,7 @@ def plot_pop_chem(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data)
     fig.show()
     fig_env.show()
 
@@ -97,7 +97,7 @@ def f5():
         for j, spd in enumerate(speed):
             counter += 1
             if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=spd, angle_rad_per_s=20, random_hd_sign=True)
-            time, _, data = experiments.run_chemotaxis(
+            time, _, data = experiments.run_chemotaxis2D(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -176,7 +176,7 @@ def f6():
         for j, spd in enumerate(speed):
             counter += 1
             if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=spd, angle_rad_per_s=20, random_hd_sign=True)
-            time, _, data = experiments.run_chemotaxis(
+            time, _, data = experiments.run_chemotaxis2D(
                 p_cfg,
                 b_cfg,
                 m_cfg,
@@ -227,7 +227,7 @@ def f7(m_cfg, e_cfg, v):
     if_cfg = configs.InterfaceConfig(random_c0=True, speed_um_per_s=v, angle_rad_per_s=20, random_hd_sign=True)
     t_cfg = configs.TimeConfig(t=200, dt=0.001, unit='s')
 
-    time, env, data = experiments.run_chemotaxis(
+    time, env, data = experiments.run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -236,7 +236,7 @@ def f7(m_cfg, e_cfg, v):
         if_cfg
     )
 
-    fig, fig_env = graphics.plot_chemotaxis(time, env, data, colorscheme=0)
+    fig, fig_env = graphics.plot_chemotaxis2D(time, env, data, colorscheme=0)
     fig.show()
     fig_env.show()
 

@@ -10,17 +10,17 @@ import pandas as pd
 import scipy.stats as stats
 import seaborn as sns
 
-from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis, run_freq_input
-from utils.graphics import plot_2d_env, plot_phase_diagram, plot_chemotaxis, plot_freq_input
+from utils.experiments import run_chemotaxis_skim, run_motor, run_bacteria, run_chemotaxis1D, run_chemotaxis2D, run_freq_input
+from utils.graphics import plot_2d_env, plot_phase_diagram, plot_chemotaxis1D, plot_chemotaxis2D, plot_freq_input
 
 if __package__:
-    from . import configs, environment, helper, interface, motor
+    from . import configs, helper, motor, experiments
 else:
     import sys
 
     project_root = Path(__file__).resolve().parents[3]
     sys.path.insert(0, str(project_root))
-    from utils import (configs, environment, helper, interface, motor)
+    from utils import (configs, helper, motor)
 
 
 def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
@@ -79,7 +79,6 @@ def run_pop_response(p_cfg, b_cfg, m_cfg, t_cfg, i_cfg_bac, i_cfg_motor):
     fig.tight_layout()
 
     return fig
-
 
 
 def bcw_input_curve(m_cfg, t_cfg, i_cfg):
@@ -330,8 +329,14 @@ def chemotaxis_skim(b_cfg, m_cfg, e_cfg, t_cfg, if_cfg):
 
     return fig_2d, fig_skim
 
-def chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
-    time, env, data = run_chemotaxis(
+def chemotaxis1D(env, o_cfg, t_cfg, if_cfg, r_cfg):
+    time, _, data = run_chemotaxis1D(env, o_cfg, t_cfg, if_cfg, r_cfg)
+    fig = plot_chemotaxis1D(time, env, data)
+    return fig
+
+
+def chemotaxis2D(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
+    time, env, data = run_chemotaxis2D(
         p_cfg,
         b_cfg,
         m_cfg,
@@ -340,15 +345,15 @@ def chemotaxis(p_cfg, b_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg):
         if_cfg,
         r_cfg
     )
-    figs = plot_chemotaxis(time, env, data)
+    figs = plot_chemotaxis2D(time, env, data)
     return figs
+
 
 
 def freq_input(t_cfg, r_cfg, m_cfg_list, i_noise_cfg=None):
     amps, data = run_freq_input(t_cfg, r_cfg, m_cfg_list, i_noise_cfg)
     fig = plot_freq_input(amps, data)
     return fig, data
-
 
 
 ### Demo
@@ -459,7 +464,7 @@ def demo_pop_chemo(motor_config):
         time_config = configs.TimeConfig(t=60, dt=0.001, unit='s')
         bacteria_config = configs.BacteriaConfig(S_st=0.5, a_st=0.5)
         env_config = configs.EnvironmentConfig(r_um=i, s_max=1)
-        chemo_fig = chemotaxis(bacteria_config, motor_config, env_config, time_config)
+        chemo_fig = chemotaxis2D(bacteria_config, motor_config, env_config, time_config)
         chemo_fig.show()
 
 

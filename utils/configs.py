@@ -28,7 +28,6 @@ class FitzhughNagumo(MotorConfig):
     name = 'FN'
     tau_v: float
     tau_w: float
-    # epsilon: float
     m: float
     k: float
     w0: float
@@ -42,13 +41,14 @@ class FixedLIF(MotorConfig):
     dur_fire: float
     reset: float
 
+
 @dataclass(kw_only=True)
 class LeakyIntegrateFire(MotorConfig):
     name = 'LIF'
     k1: float
     k2: float
-    reset: float= -2
-    v_threshold: float= 0
+    reset: float = -2
+    v_threshold: float = 0
     v_eqm: float = -1
     vs_threshold: float = 0.05
     # i_syn: float= 0
@@ -61,19 +61,36 @@ class TimeConfig:
     unit: str = "s"
     # dt_record: float=0.001
 
-@dataclass(kw_only=True)
-class OptimizerConfig:
-    pass
 
 @dataclass(kw_only=True)
+class OptimizerConfig:
+    N: int
+
 class AdaptiveIntegrateFire(OptimizerConfig):
-    tau_v: float = 0.2
-    b: float = 0.08
-    k: float = 0.164832720
-    I_b: float = 1.334271451
-    f_target: float = 2.0
-    v_thresh: float = 1
-    v_reset: float = 0
+    c: float = 1
+    m: int = 6
+    i_st: float = 0.5
+    k1: float = 1.85
+    k2: float = 25
+    v_reset: float = -2
+    v_th: float = 0
+    v_eqm: float = 0.33
+    vs_th: float = 0.05
+
+@dataclass(kw_only=True)
+class AIF1(AdaptiveIntegrateFire):
+    pass
+
+
+@dataclass(kw_only=True)
+class AIF2(AdaptiveIntegrateFire):
+    pass
+
+
+@dataclass(kw_only=True)
+class AIF3(AdaptiveIntegrateFire):
+    pass
+
 
 @dataclass(kw_only=True)
 class BacteriaConfig(OptimizerConfig):
@@ -87,6 +104,7 @@ class GradientDescent(OptimizerConfig):
     lr: float
     d_step: float
 
+
 @dataclass(kw_only=True)
 class PopulationConfig:
     n: int
@@ -99,36 +117,40 @@ class InputConfig:
     start: float
     end: float = -1
     noise_sd: float = 0  # Noise follows N(0, noise_sd)
-    noise_type: str | None # = ['color', 'white']
+    noise_type: str | None  # = ['color', 'white']
 
 
 @dataclass(kw_only=True)
 class Pulse(InputConfig):
     stop: float
 
+
 @dataclass(kw_only=True)
 class EnvironmentConfig:
     r_um: float = 50
     s_max: float
 
-
 @dataclass(kw_only=True)
 class Sigmoid(EnvironmentConfig):
-    k: float # Steepness \in (0, 1)
+    k: float  # Steepness \in (0, 1)
     k_attractant: float
+
 
 @dataclass(kw_only=True)
 class Hotpot(EnvironmentConfig):
-    k: float # Steepness \in (0, 1)
+    k: float  # Steepness \in (0, 1)
     k_attractant: float
+
 
 @dataclass(kw_only=True)
 class Linear(EnvironmentConfig):
     pass
 
+
 @dataclass(kw_only=True)
 class DotAndSlab(EnvironmentConfig):
     pass
+
 
 @dataclass(kw_only=True)
 class Axial(EnvironmentConfig):
@@ -170,9 +192,10 @@ class Saddle(EnvironmentConfig):
 class InterfaceConfig:
     random_c0: bool
     speed_um_per_s: float
-    angle_rad_per_s: float
     random_hd_sign: bool
     cross_talk: bool = False
+    noise: bool = False
+    noise_sd: float = 0.05  # Absolute concentration SD per 1D sensor reading.
 
 
 @dataclass(kw_only=True)
@@ -183,6 +206,7 @@ class GdInterfaceConfig:
     # random_hd_sign: bool
     # cross_talk: bool = False
 
+
 @dataclass(kw_only=True)
 class RecordConfig:
     dt: float
@@ -190,32 +214,34 @@ class RecordConfig:
 
 
 # Try not to use these
-env_config = EnvironmentConfig(r_um=50, s_max=1)
-
-fn_motor_config = FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=2.7373053, k=12,
-                                 w0=0.09100281)
-fn_motor_config2 = FitzhughNagumo(
-    tau_v=0.0025,
-    tau_w=0.0925 * 2.5,
-    m=1.375,
-    k=12,
-    w0=0.09100281,
-)
-
-fn_motor_config3= FitzhughNagumo(
-    tau_v=0.0025,
-    tau_w=0.0925 * 2.5,
-    m=2,
-    k=12,
-    w0=0.09100281,
-)
-fn_bacteria_config = BacteriaConfig(c=1, n=6, i_st=0.5)
+# env_config = EnvironmentConfig(r_um=50, s_max=1)
+#
+# fn_motor_config = FitzhughNagumo(tau_v=0.0025, tau_w=0.25, m=2.7373053, k=12,
+#                                  w0=0.09100281)
+# fn_motor_config2 = FitzhughNagumo(
+#     tau_v=0.0025,
+#     tau_w=0.0925 * 2.5,
+#     m=1.375,
+#     k=12,
+#     w0=0.09100281,
+# )
+#
+# fn_motor_config3 = FitzhughNagumo(
+#     tau_v=0.0025,
+#     tau_w=0.0925 * 2.5,
+#     m=2,
+#     k=12,
+#     w0=0.09100281,
+# )
+# fn_bacteria_config = BacteriaConfig(N=1, c=1, n=6, i_st=0.5)
 
 # lif_motor_config = LeakyIntegrateFire(motor_type='LIF', k=1, threshold=1, dur_fire=0.1, reset=-1)
-lif_motor_config = FixedLIF(k=2.25, threshold=1, dur_fire=0.1, reset=0.86)
+
 
 def main():
-    print('hi')
-    print(isinstance(lif_motor_config, FixedLIF))
+    # print(isinstance(lif_motor_config, FixedLIF))
+    pass
+
+
 if __name__ == '__main__':
     main()

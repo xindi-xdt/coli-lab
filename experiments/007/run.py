@@ -37,7 +37,7 @@ def f1(lr):
     o_cfg = configs.GradientDescent(lr=lr, d_step=1e-3)
     r_cfg = R_CFG
 
-    figs = analysis.chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
+    figs = analysis.chemotaxis2D(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
     for key in figs:
         figs[key].show()
 
@@ -51,7 +51,7 @@ def f2(e_cfg):
     o_cfg = configs.GradientDescent(lr=lr, d_step=1e-3)
     r_cfg = R_CFG
 
-    figs = analysis.chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
+    figs = analysis.chemotaxis2D(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
     for key in figs:
         figs[key].show()
 
@@ -69,7 +69,7 @@ def f4(f_tar):
     o_cfg = configs.AdaptiveIntegrateFire(f_target = f_tar)
     r_cfg = R_CFG
 
-    figs = analysis.chemotaxis(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
+    figs = analysis.chemotaxis2D(p_cfg, o_cfg, m_cfg, e_cfg, t_cfg, if_cfg, r_cfg)
     for key in figs:
         figs[key].show()
 

@@ -21,7 +21,7 @@ def save_figure(fig, name, output_dir):
     fig.savefig(output_dir / f'{name}.png', dpi=150, bbox_inches='tight')
 
 
-def get_timestep(t_cfg, r_cfg):
+def get_timestep(t_cfg, r_cfg=None):
     """
     Get timestep.
     :param t: time.
@@ -34,18 +34,16 @@ def get_timestep(t_cfg, r_cfg):
     # unit = t_cfg.unit
 
     steps = int(t / dt + 1)
-    # time = np.linspace(0, t, steps)
 
-    # if unit == 'ms':
-    #     print(f't = {t} ms, dt = {dt} ms.\n')
-    # elif unit == 's':
     print(f't = {t} s, dt = {dt} s.\n')
     # else:
     #     raise NotImplementedError(f'Unit {unit} is not supported.')
 
-    dt_rec = r_cfg.dt
+    if r_cfg is not None:
+        dt_rec = r_cfg.dt
+    else:
+        dt_rec = dt
     steps_rec = int(t / dt_rec + 1)
-    #
     time = np.linspace(0, t, steps_rec)
 
     return steps, time
@@ -60,11 +58,14 @@ def get_step(time_config):
     return steps
 
 
-def get_steps_record(t_cfg: configs.TimeConfig, r_cfg: configs.RecordConfig):
+def get_steps_record(t_cfg: configs.TimeConfig, r_cfg: configs.RecordConfig | None = None):
     """dt_rec is the """
     t = t_cfg.t
     dt = t_cfg.dt
-    dt_rec = r_cfg.dt
+    if r_cfg is not None:
+        dt_rec = r_cfg.dt
+    else:
+        dt_rec = dt
 
     steps_rec = int(t / dt_rec + 1)
     itv_rec = int(dt_rec / dt)
